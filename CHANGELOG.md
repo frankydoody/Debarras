@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.1 (2026-12-20)
+
+- Recherche de doublons beaucoup plus rapide : seuls des échantillons des fichiers de même taille sont lus pendant l'analyse. La comparaison complète avec l'original se fait dans le script généré, juste avant chaque suppression ; à la moindre différence, la copie est gardée.
+- La recherche de doublons s'arrête après 10 minutes au maximum (`-DupMinutes`) et peut être passée avec la touche S. Les plus gros fichiers sont comparés en premier.
+- Les disques infonuagiques ou virtuels (Google Drive…) sont ignorés, car les lire téléchargeait leur contenu. `-IncludeVirtualDrives` les inclut. Les fichiers présents seulement en ligne (OneDrive) ne sont plus comptés.
+- Progression affichée pendant la mesure des gros dossiers. Un disque qui ne répond plus ne bloque plus l'analyse.
+- Les doublons qui font partie d'un jeu ou d'un programme sont affichés sans action possible. Un avertissement signale les copies situées sur deux disques différents (sauvegarde probable).
+- Corrigé : un même fichier parcouru deux fois (dossier personnel placé sur un autre disque) pouvait être proposé comme son propre doublon.
+- Corrigé : les liens durs étaient comptés comme des doublons.
+- Corrigé : « Gros programmes installés » ignorait une partie des dossiers Program Files.
+- Corrigé : les chemins de plus de 260 caractères n'étaient pas mesurés.
+- Les dossiers Temp gardent les fichiers de moins de 24 heures, pour ne pas gêner un programme ouvert ou une installation en cours.
+- Corrigé : le Nettoyage de disque complet pouvait vider le dossier Téléchargements lorsque Windows propose cette catégorie, ainsi que la corbeille et Windows.old même s'ils étaient réglés sur « Ignorer ».
+- Corrigé : déplacer un fichier pouvait écraser un fichier du même nom à destination.
+
 ## 1.0.0 (2026-12-19)
 
 Première version publique.

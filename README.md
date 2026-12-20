@@ -34,7 +34,7 @@ Gratuit, open source (MIT), sans installation, sans compte, sans télémétrie, 
 | Dossiers personnels (Téléchargements, Bureau, Documents, Images, Vidéos, Musique) | Déplacer (Windows est mis à jour pour les retrouver) ou Vider |
 | Contenu de ces dossiers (> 100 Mo), un par un | Déplacer ou Supprimer |
 | Anciens installateurs et archives dans Téléchargements | Supprimer ou Déplacer |
-| Doublons (vérifiés par SHA-256, l'original le plus ancien est gardé) | Supprimer ou Déplacer |
+| Doublons (comparés au complet avec l'original juste avant la suppression) | Supprimer ou Déplacer |
 | Gros fichiers (≥ 500 Mo) | Déplacer ou Supprimer |
 | Gros dossiers du disque Windows et des autres disques | Déplacer (avec lien sur le disque Windows) ou Supprimer |
 | Programmes et données d'applications volumineux | Déplacer avec lien (ils continuent de fonctionner) |
@@ -66,6 +66,8 @@ Gratuit, open source (MIT), sans installation, sans compte, sans télémétrie, 
 ```powershell
 .\Debarras.ps1 -BigFileMB 1000      # seuil des gros fichiers (défaut : 500)
 .\Debarras.ps1 -DupMinMB 100        # taille minimale pour les doublons (défaut : 50)
+.\Debarras.ps1 -DupMinutes 5         # durée maximale de la recherche de doublons (défaut : 10)
+.\Debarras.ps1 -IncludeVirtualDrives  # inclut les disques virtuels ou infonuagiques (Google Drive…)
 .\Debarras.ps1 -NoDuplicates        # plus rapide, sans recherche de doublons
 .\Debarras.ps1 -SystemDriveOnly     # n'analyse que le disque Windows
 ```
@@ -84,7 +86,7 @@ build.ps1         assemble le tout dans dist/Debarras.ps1
 ```
 
 ```powershell
-.\build.ps1 -Version 1.0.0
+.\build.ps1 -Version 1.0.1
 ```
 
 La page embarque le moteur ; quand tu cliques sur « Générer », elle y insère tes choix et télécharge `Debarras-Appliquer.ps1`. Tout se passe en local.
@@ -109,7 +111,7 @@ Free, open source (MIT), portable, no account, no telemetry, works offline.
 
 **Quick start:** download the latest [release](../../releases), double-click `Debarras.cmd`, accept the admin prompt, pick actions in the page, click **Générer le script**, then run the downloaded `Debarras-Appliquer.ps1`.
 
-**Features:** temp files and Windows leftovers, browser/dev/game caches, recycle bins on every drive, relocating user folders (Downloads, Desktop, Documents…) with Windows updated to the new location, per-item sorting of large content, old installers, SHA-256 verified duplicates, large files and folders on every drive, moving programs with a junction so they keep working, full Disk Cleanup, WinSxS/DISM, CompactOS, hibernation, restore points, event logs, thumbnails, DNS, telemetry, Windows Update, uninstalling programs and bloatware apps, startup entries, services (manual/disable/delete) and scheduled tasks.
+**Features:** temp files and Windows leftovers, browser/dev/game caches, recycle bins on every drive, relocating user folders (Downloads, Desktop, Documents…) with Windows updated to the new location, per-item sorting of large content, old installers, duplicates (fully compared with the original right before deletion), large files and folders on every drive, moving programs with a junction so they keep working, full Disk Cleanup, WinSxS/DISM, CompactOS, hibernation, restore points, event logs, thumbnails, DNS, telemetry, Windows Update, uninstalling programs and bloatware apps, startup entries, services (manual/disable/delete) and scheduled tasks.
 
 **Safety:** read-only scan, mandatory confirmation, restore point, `.reg`/XML backups and a generated `Restaurer.ps1` (restore script) in `C:\ProgramData\Debarras`. Critical Windows services are never listed. Deleted files and uninstalled programs cannot be restored.
 

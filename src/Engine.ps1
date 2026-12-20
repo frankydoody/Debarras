@@ -66,6 +66,17 @@ function Clear-Contents([string]$p) {
     }
     L "OK  vidé : $p"
 }
+# Dossiers Temp : ne touche pas aux fichiers de moins de 24 heures (installation ou programme en cours)
+function Clear-Old([string]$p, [datetime]$limit) {
+    foreach ($c in @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue)) {
+        if ($c.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        if ($c.PSIsContainer) {
+            $old = $c.LastWriteTime -lt $limit
+            Clear-Old $c.FullName $limit
+            if ($old) { try { [IO.Directory]::Delete($c.FullName) } catch {} }   # échoue si le dossier n'est pas vide
+        } elseif ($c.LastWriteTime -lt $limit -and $c.CreationTime -lt $limit) { Remove-Item -LiteralPath $c.FullName -Force -ErrorAction SilentlyContinue }
+    }
+}
 function Remove-Protected([string]$p) {
     if (-not (Test-Path -LiteralPath $p)) { return }
     Remove-Dir $p
@@ -81,6 +92,59 @@ function Remove-Any([string]$p) {
     if (-not $it) { L "--  introuvable : $p"; return }
     if ($it.PSIsContainer) { Remove-Dir $p } else { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $p) { L "..  supprimé en partie : $p" } else { L "OK  supprimé : $p" }
+}
+# Un doublon n'est supprimé que si l'original existe encore, est un autre fichier physique et a exactement le même contenu.
+function Test-SameContent([string]$a, [string]$b) {
+    if (-not ('DbxCmp' -as [type])) {
+        Add-Type -Language CSharp -TypeDefinition @'
+using System;
+using System.IO;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+public static class DbxCmp {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Info { public uint Attr, C1, C2, A1, A2, W1, W2, Volume, SizeHi, SizeLo, Links, IndexHi, IndexLo; }
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandle(SafeFileHandle h, out Info i);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sec, uint mode, uint flags, IntPtr tpl);
+    [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, UIntPtr n);
+    static SafeFileHandle Open(string p) {
+        string l = p.StartsWith(@"\\") ? @"\\?\UNC\" + p.Substring(2) : @"\\?\" + p;
+        SafeFileHandle h = CreateFileW(l, 0x80000000, 1, IntPtr.Zero, 3, 0x08000000, IntPtr.Zero);
+        if (h.IsInvalid) throw new IOException("ouverture impossible : " + p);
+        return h;
+    }
+    static int Fill(FileStream s, byte[] b) { int n = 0, r; while (n < b.Length && (r = s.Read(b, n, b.Length - n)) > 0) n += r; return n; }
+    public static bool Same(string pa, string pb) {
+        using (SafeFileHandle ha = Open(pa)) using (SafeFileHandle hb = Open(pb)) {
+            Info ia, ib;
+            if (!GetFileInformationByHandle(ha, out ia) || !GetFileInformationByHandle(hb, out ib)) return false;
+            if (ia.Volume == ib.Volume && ia.IndexHi == ib.IndexHi && ia.IndexLo == ib.IndexLo) return false;
+            if (ia.SizeHi != ib.SizeHi || ia.SizeLo != ib.SizeLo) return false;
+            using (FileStream a = new FileStream(ha, FileAccess.Read, 1)) using (FileStream b = new FileStream(hb, FileAccess.Read, 1)) {
+                byte[] x = new byte[8 << 20], y = new byte[8 << 20];
+                while (true) {
+                    int n = Fill(a, x), m = Fill(b, y);
+                    if (n != m) return false;
+                    if (n == 0) return true;
+                    if (memcmp(x, y, (UIntPtr)(uint)n) != 0) return false;
+                }
+            }
+        }
+    }
+}
+'@
+    }
+    return [DbxCmp]::Same($a, $b)
+}
+function Remove-Duplicate($it) {
+    $p = $it.paths[0]; $keep = [string]$it.extra
+    if (-not (Test-Path -LiteralPath $p)) { L "--  introuvable : $p"; return }
+    if (-not $keep -or -not (Test-Path -LiteralPath $keep)) { L "--  gardé, car l'original a disparu : $p"; return }
+    L "..  comparaison complète avec l'original : $p"
+    $same = $false
+    try { $same = Test-SameContent $p $keep } catch { L "ERR comparaison impossible, fichier gardé : $p ($($_.Exception.Message))"; return }
+    if ($same) { Remove-Any $p } else { L "--  gardé, car différent de l'original (ou même fichier sous un autre nom) : $p" }
 }
 function Test-Dest([string]$dst) {
     $root = [IO.Path]::GetPathRoot($dst)
@@ -147,6 +211,7 @@ function Move-Files($it) {
         if ($it.kind -eq 'files') { $dst = Join-Path $it.dest (Split-Path $src -Leaf) }
         if (-not (Test-Dest $dst)) { return }
         New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+        if (Test-Path -LiteralPath $dst) { L "ERR $dst existe déjà : $src n'est pas déplacé"; continue }
         try { Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; L "OK  fichier déplacé : $src -> $dst" }
         catch { L "ERR fichier $src : $($_.Exception.Message)" }
     }
@@ -307,7 +372,10 @@ function Do-Sys($it) {
         }
         'cleanmgr' {
             $vc = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
-            Get-ChildItem $vc | ForEach-Object { New-ItemProperty -Path $_.PSPath -Name 'StateFlags6553' -Value 2 -PropertyType DWord -Force -ErrorAction SilentlyContinue | Out-Null }
+            # Jamais le dossier Téléchargements ; la corbeille et Windows.old ont leur propre choix dans la page
+            $never = 'DownloadsFolder', 'Recycle Bin', 'Previous Installations'
+            foreach ($n in $never) { Remove-ItemProperty -Path "$vc\$n" -Name 'StateFlags6553' -ErrorAction SilentlyContinue }
+            Get-ChildItem $vc | Where-Object { $never -notcontains $_.PSChildName } | ForEach-Object { New-ItemProperty -Path $_.PSPath -Name 'StateFlags6553' -Value 2 -PropertyType DWord -Force -ErrorAction SilentlyContinue | Out-Null }
             L '..  Nettoyage de disque Windows en cours (plusieurs minutes possibles)'
             Start-Process cleanmgr.exe -ArgumentList '/sagerun:6553' -Wait
             L 'OK  Nettoyage de disque Windows terminé'
@@ -368,9 +436,16 @@ function Pick([string[]]$kinds, [string[]]$choices) { return @($items | Where-Ob
 foreach ($it in (Pick 'program' 'uninstall')) { Uninstall-Program $it }
 foreach ($it in (Pick 'appx' 'uninstall'))    { Remove-Appx $it }
 # 2. Suppressions de fichiers
-foreach ($it in (Pick 'clear', 'known' 'delete'))           { foreach ($p in $it.paths) { Clear-Contents $p } }
+foreach ($it in (Pick 'clear', 'known' 'delete'))           {
+    foreach ($p in $it.paths) {
+        if ($it.kind -eq 'clear' -and $it.cat -eq 'clean' -and (Split-Path $p -Leaf) -eq 'Temp') { Clear-Old $p (Get-Date).AddHours(-24); L "OK  vidé (sauf les fichiers de moins de 24 h) : $p" }
+        else { Clear-Contents $p }
+    }
+}
 foreach ($it in (Pick 'deldir' 'delete'))                   { foreach ($p in $it.paths) { Remove-Protected $p } }
-foreach ($it in (Pick 'delfile', 'files', 'file', 'dir', 'dirlink', 'dirlinkdel' 'delete')) { foreach ($p in $it.paths) { Remove-Any $p } }
+foreach ($it in (Pick 'delfile', 'files', 'file', 'dir', 'dirlink', 'dirlinkdel' 'delete' | Where-Object { $_.cat -ne 'dups' })) { foreach ($p in $it.paths) { Remove-Any $p } }
+# Doublons en dernier : si l'original vient d'être supprimé par un autre choix, la copie est gardée
+foreach ($it in (Pick 'file' 'delete' | Where-Object { $_.cat -eq 'dups' })) { Remove-Duplicate $it }
 foreach ($it in (Pick 'recycle' 'delete'))                  { Clear-RecycleBin -DriveLetter $it.extra -Force -ErrorAction SilentlyContinue; L "OK  corbeille du disque $($it.extra): vidée" }
 # 3. Services, démarrage, tâches
 foreach ($it in (Pick 'svc' 'manual', 'disable', 'delete')) { Set-Svc $it }

@@ -125,7 +125,7 @@ const GROUPS = [
     {cat:'known',      title:'Dossiers personnels', desc:'Déplacer : tout le dossier va sur la destination et Windows l\'utilisera là. Vider : supprime tout son contenu.'},
     {cat:'content',    title:'Contenu des dossiers personnels (> 100 Mo)', desc:'Fichiers et sous-dossiers de Téléchargements, Bureau, Vidéos… à trier un par un.'},
     {cat:'installers', title:'Anciens installateurs', desc:''},
-    {cat:'dups',       title:'Doublons', desc:'Copies identiques (vérifiées par empreinte SHA-256). L\'original le plus ancien est conservé et n\'apparaît pas ici.'},
+    {cat:'dups',       title:'Doublons', desc:'Fichiers de même taille et au contenu identique d\'après plusieurs échantillons. Avant de supprimer une copie, le script la compare au complet avec l\'original, et la garde à la moindre différence.'},
     {cat:'bigfile',    title:'Gros fichiers', desc:'Sur tous les disques analysés.'},
     {cat:'folder',     title:'Gros dossiers du disque Windows', desc:'Déplacer laisse un lien à l\'ancien emplacement : programmes et raccourcis continuent de fonctionner.'},
     {cat:'drives',     title:'Gros dossiers des autres disques', desc:'Déplacement simple (sans lien) vers la destination choisie.'},
@@ -162,12 +162,12 @@ function render(){
   const m = DATA.meta;
   document.getElementById('meta').innerHTML = `${esc(m.computer)} · ${esc(m.user)} · ${esc(m.os)}<br>Analyse du ${esc(m.date)} · ${Number(m.files||0).toLocaleString('fr-CA')} fichiers parcourus · v${esc(m.version)}`;
   const disks = document.getElementById('disks'), drive = document.getElementById('drive');
-  const others = m.disks.filter(d=>d.name.toUpperCase()!==m.sysDrive.toUpperCase()).sort((a,b)=>b.free-a.free);
+  const others = m.disks.filter(d=>d.name.toUpperCase()!==m.sysDrive.toUpperCase()).sort((a,b)=>(a.virtual?1:0)-(b.virtual?1:0) || b.free-a.free);
   for (const d of m.disks) {
     const used = d.total ? (d.total-d.free)/d.total*100 : 0;
     disks.insertAdjacentHTML('beforeend', `<div class="disk">${esc(d.name)} ${esc(d.label||'')}${d.name.toUpperCase()===m.sysDrive.toUpperCase()?' (Windows)':''} — <b>${fmt(d.free)||'0'}</b> libres / ${fmt(d.total)}<div class="bar"><i style="width:${used.toFixed(0)}%"></i></div></div>`);
   }
-  for (const d of others) drive.insertAdjacentHTML('beforeend', `<option value="${esc(d.name)}\\">${esc(d.name)} ${esc(d.label||'')} (${fmt(d.free)||'0'} libres)</option>`);
+  for (const d of others) drive.insertAdjacentHTML('beforeend', `<option value="${esc(d.name)}\\">${esc(d.name)} ${esc(d.label||'')}${d.virtual?' · virtuel ou infonuagique':''} (${fmt(d.free)||'0'} libres)</option>`);
   drive.insertAdjacentHTML('beforeend', '<option value="">Autre emplacement (chemin ou réseau)…</option>');
   const dr = document.getElementById('destRoot');
   dr.value = drive.value || ''; dr.placeholder = 'ex. E:\\  ou  \\\\NAS\\partage\\';
