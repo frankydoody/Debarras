@@ -1,0 +1,401 @@
+# =====================================================================
+#  Debarras-Appliquer.ps1 : généré par la page Debarras
+#  https://github.com/frankydoody/debarras   (licence MIT)
+#  Applique uniquement les choix faits dans la page, après confirmation.
+# =====================================================================
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+    Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    exit
+}
+$ErrorActionPreference = 'Continue'
+$json = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__SELECTION_B64__'))
+$sel  = $json | ConvertFrom-Json
+$Sys  = $sel.sysDrive
+$Sid  = $sel.sid
+$Prof = $sel.profile
+$HKU  = "Registry::HKEY_USERS\$Sid"
+try { $Host.UI.RawUI.WindowTitle = 'Debarras : application des choix' } catch {}
+
+$Stamp  = Get-Date -Format 'yyyyMMdd-HHmmss'
+$Base   = Join-Path $env:ProgramData 'Debarras'
+$Bk     = Join-Path $Base "sauvegarde-$Stamp"
+New-Item -ItemType Directory -Force -Path $Bk | Out-Null
+$Log     = Join-Path $Bk 'journal.txt'
+$Restore = Join-Path $Bk 'Restaurer.ps1'
+$script:restartExplorer = $false
+$script:restoreInit = $false
+
+function L([string]$m, [string]$c = 'Gray') {
+    $line = '[{0}] {1}' -f (Get-Date -Format 'HH:mm:ss'), $m
+    $col = $c
+    if ($m.StartsWith('OK')) { $col = 'Green' } elseif ($m.StartsWith('ERR')) { $col = 'Red' } elseif ($m.StartsWith('..')) { $col = 'DarkGray' }
+    Write-Host $line -ForegroundColor $col
+    Add-Content -Path $Log -Value $line -Encoding UTF8
+}
+
+function R([string]$line) {
+    if (-not $script:restoreInit) {
+        Set-Content -Path $Restore -Encoding UTF8 -Value @'
+# Debarras : restauration des services, programmes au démarrage, tâches et réglages modifiés.
+# Lance ce fichier avec : powershell -ExecutionPolicy Bypass -File .\Restaurer.ps1
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) { Start-Process powershell.exe -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""; exit }
+$ErrorActionPreference = 'Continue'
+$here = Split-Path -Parent $PSCommandPath
+'@
+        $script:restoreInit = $true
+    }
+    Add-Content -Path $Restore -Encoding UTF8 -Value $line
+}
+function Q([string]$s) { return "'" + $s.Replace("'", "''") + "'" }
+
+# --------------------------------------------------------------------- fichiers
+function Remove-Dir([string]$p) {
+    $it = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    if (-not $it) { return }
+    if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { try { [IO.Directory]::Delete($p) } catch {} ; return }
+    & cmd.exe /c "rd /s /q `"$p`"" 2>$null | Out-Null
+}
+function Clear-Contents([string]$p) {
+    if (-not (Test-Path -LiteralPath $p)) { return }
+    if (-not (Get-Item -LiteralPath $p -Force).PSIsContainer) { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue; L "OK  supprimé : $p"; return }
+    Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue | ForEach-Object {
+        if ($_.Name -eq 'desktop.ini') { return }
+        if ($_.PSIsContainer) { Remove-Dir $_.FullName } else { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    }
+    L "OK  vidé : $p"
+}
+function Remove-Protected([string]$p) {
+    if (-not (Test-Path -LiteralPath $p)) { return }
+    Remove-Dir $p
+    if (Test-Path -LiteralPath $p) {
+        foreach ($a in 'Y', 'O', 'S', 'J') { & takeown.exe /F $p /R /A /D $a 2>&1 | Out-Null; if ($LASTEXITCODE -eq 0) { break } }
+        & icacls.exe $p /grant '*S-1-5-32-544:F' /T /C /Q 2>&1 | Out-Null
+        Remove-Dir $p
+    }
+    if (Test-Path -LiteralPath $p) { L "..  supprimé en partie (fichiers verrouillés) : $p" } else { L "OK  supprimé : $p" }
+}
+function Remove-Any([string]$p) {
+    $it = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+    if (-not $it) { L "--  introuvable : $p"; return }
+    if ($it.PSIsContainer) { Remove-Dir $p } else { Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $p) { L "..  supprimé en partie : $p" } else { L "OK  supprimé : $p" }
+}
+function Test-Dest([string]$dst) {
+    $root = [IO.Path]::GetPathRoot($dst)
+    if (-not $root -or -not (Test-Path -LiteralPath $root)) { L "ERR destination inaccessible : $dst"; return $false }
+    return $true
+}
+function Invoke-Robo([string]$src, [string]$dst, [bool]$move) {
+    $ra = @($src, $dst, '/E', '/COPY:DAT', '/DCOPY:T', '/R:1', '/W:1', '/XJ', '/NFL', '/NDL', '/NP', '/NJH', '/NJS')
+    if ($move) { $ra += '/MOVE' }
+    & robocopy.exe @ra | Out-Null
+    return $LASTEXITCODE
+}
+function Move-KnownFolder($it) {
+    $src = $it.paths[0]; $dst = $it.dest
+    if (-not (Test-Dest $dst)) { return }
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    L "..  déplacement de $src vers $dst (peut être long)"
+    $rc = Invoke-Robo $src $dst $true
+    if ($rc -ge 8) { L "ERR déplacement de $src (code robocopy $rc) : emplacement Windows inchangé"; return }
+    $base = "$HKU\Software\Microsoft\Windows\CurrentVersion\Explorer"
+    $old = (Get-ItemProperty -Path "$base\User Shell Folders" -Name $it.reg).($it.reg)
+    Set-ItemProperty -Path "$base\User Shell Folders" -Name $it.reg -Value $dst -Type ExpandString
+    Set-ItemProperty -Path "$base\Shell Folders" -Name $it.reg -Value $dst
+    R ("# Dossier « $($it.label) » : ses fichiers sont maintenant dans $dst. Pour revenir à l'ancien emplacement, déplace-les et lance :")
+    R ("# Set-ItemProperty -Path " + (Q "$base\User Shell Folders") + " -Name " + (Q $it.reg) + " -Value " + (Q ([string]$old)) + " -Type ExpandString")
+    $script:restartExplorer = $true
+    L "OK  $($it.label) -> $dst (emplacement Windows mis à jour)"
+}
+function Move-PlainDir($it) {
+    $src = $it.paths[0]; $dst = $it.dest
+    if (-not (Test-Path -LiteralPath $src)) { L "--  introuvable : $src"; return }
+    if (-not (Test-Dest $dst)) { return }
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    L "..  déplacement de $src vers $dst"
+    $rc = Invoke-Robo $src $dst $true
+    if ($rc -ge 8) { L "ERR déplacement de $src (code robocopy $rc) : une partie est peut-être restée en place" } else { L "OK  dossier déplacé : $src -> $dst" }
+}
+function Move-WithLink($it) {
+    $src = $it.paths[0]; $dst = $it.dest
+    $cur = Get-Item -LiteralPath $src -Force -ErrorAction SilentlyContinue
+    if (-not $cur) { L "--  introuvable : $src"; return }
+    if ($cur.Attributes -band [IO.FileAttributes]::ReparsePoint) { L "--  déjà un lien : $src"; return }
+    if (-not (Test-Dest $dst)) { return }
+    New-Item -ItemType Directory -Force -Path $dst | Out-Null
+    L "..  copie de $src vers $dst (peut être long)"
+    $rc = Invoke-Robo $src $dst $false
+    if ($rc -ge 8) { L "ERR copie de $src (code $rc) : rien n'a été changé"; Remove-Dir $dst; return }
+    $oldName = (Split-Path $src -Leaf) + '.__debarras_ancien'
+    $old = Join-Path (Split-Path $src -Parent) $oldName
+    try { Rename-Item -LiteralPath $src -NewName $oldName -ErrorAction Stop }
+    catch { L "ERR $src est en cours d'utilisation : ferme le programme et relance. Copie annulée."; Remove-Dir $dst; return }
+    & cmd.exe /c "mklink /J `"$src`" `"$dst`"" 2>&1 | Out-Null
+    if (-not (Test-Path -LiteralPath $src)) {
+        L "ERR lien impossible pour $src : retour à l'état initial"
+        Rename-Item -LiteralPath $old -NewName (Split-Path $src -Leaf); Remove-Dir $dst; return
+    }
+    Remove-Dir $old
+    L "OK  $src -> $dst (lien créé, les programmes continuent de fonctionner)"
+}
+function Move-Files($it) {
+    foreach ($src in $it.paths) {
+        if (-not (Test-Path -LiteralPath $src)) { L "--  introuvable : $src"; continue }
+        $dst = $it.dest
+        if ($it.kind -eq 'files') { $dst = Join-Path $it.dest (Split-Path $src -Leaf) }
+        if (-not (Test-Dest $dst)) { return }
+        New-Item -ItemType Directory -Force -Path (Split-Path $dst -Parent) | Out-Null
+        try { Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; L "OK  fichier déplacé : $src -> $dst" }
+        catch { L "ERR fichier $src : $($_.Exception.Message)" }
+    }
+}
+
+# --------------------------------------------------------------------- services
+function Set-Svc($it) {
+    $n = $it.name; $key = "HKLM:\SYSTEM\CurrentControlSet\Services\$n"
+    if (-not (Test-Path $key)) { L "--  service $n absent"; return }
+    $p = Get-ItemProperty $key
+    $orig = 'demand'
+    if ($p.Start -eq 2) { if ($p.DelayedAutostart -eq 1) { $orig = 'delayed-auto' } else { $orig = 'auto' } }
+    elseif ($p.Start -eq 4) { $orig = 'disabled' }
+    if ($it.choice -eq 'delete') {
+        $reg = Join-Path $Bk "service-$n.reg"
+        & reg.exe export "HKLM\SYSTEM\CurrentControlSet\Services\$n" $reg /y 2>&1 | Out-Null
+        Stop-Service -Name $n -Force -ErrorAction SilentlyContinue
+        $r = & sc.exe delete $n 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            R ("reg.exe import (Join-Path `$here " + (Q "service-$n.reg") + ") | Out-Null   # service $n (redémarrage requis)")
+            L "OK  service supprimé : $n ($($it.label)) ; sauvegarde : $reg"
+        } else { L "ERR suppression du service $n : $r" }
+        return
+    }
+    $target = 'disabled'; if ($it.choice -eq 'manual') { $target = 'demand' }
+    if ($orig -eq $target) { L "--  service $n déjà réglé"; return }
+    if ($target -eq 'disabled') { Stop-Service -Name $n -Force -ErrorAction SilentlyContinue }
+    $r = & sc.exe config $n start= $target 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        $val = 4; if ($target -eq 'demand') { $val = 3 }
+        try { Set-ItemProperty -Path $key -Name Start -Value $val -ErrorAction Stop } catch { L "ERR service $n protégé : $r"; return }
+    }
+    R ("sc.exe config " + (Q $n) + " start= $orig | Out-Null")
+    L "OK  service $n -> $target ($($it.label))"
+}
+
+# --------------------------------------------------------------------- démarrage
+function Set-Startup($it) {
+    $base = '\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\'
+    $apMap  = @{ 'HKCU' = "$HKU$($base)Run"; 'HKLM' = "HKLM:$($base)Run"; 'HKLM32' = "HKLM:$($base)Run32"; 'UserFolder' = "$HKU$($base)StartupFolder"; 'CommonFolder' = "HKLM:$($base)StartupFolder" }
+    $runMap = @{ 'HKCU' = "$HKU\Software\Microsoft\Windows\CurrentVersion\Run"; 'HKLM' = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run'; 'HKLM32' = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run' }
+    if ($it.choice -eq 'disable') {
+        $k = $apMap[$it.hive]
+        if (-not (Test-Path $k)) { New-Item -Path $k -Force | Out-Null }
+        New-ItemProperty -Path $k -Name $it.name -PropertyType Binary -Value ([byte[]](3,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null
+        R ("New-ItemProperty -Path " + (Q $k) + " -Name " + (Q $it.name) + " -PropertyType Binary -Value ([byte[]](2,0,0,0,0,0,0,0,0,0,0,0)) -Force | Out-Null")
+        L "OK  démarrage automatique désactivé : $($it.name)"
+        return
+    }
+    if ($runMap.ContainsKey($it.hive)) {
+        $rk = $runMap[$it.hive]
+        Remove-ItemProperty -Path $rk -Name $it.name -ErrorAction SilentlyContinue
+        R ("New-ItemProperty -Path " + (Q $rk) + " -Name " + (Q $it.name) + " -Value " + (Q ([string]$it.extra)) + " -PropertyType String -Force | Out-Null")
+        L "OK  entrée de démarrage supprimée : $($it.name)"
+    } else {
+        $src = $it.paths[0]
+        $dst = Join-Path $Bk ('demarrage-' + (Split-Path $src -Leaf))
+        try { Move-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
+              R ("Move-Item -LiteralPath (Join-Path `$here " + (Q (Split-Path $dst -Leaf)) + ") -Destination " + (Q $src) + " -Force")
+              L "OK  raccourci de démarrage retiré : $src" }
+        catch { L "ERR raccourci $src : $($_.Exception.Message)" }
+    }
+}
+
+# --------------------------------------------------------------------- tâches
+function Set-Task($it) {
+    $t = Get-ScheduledTask -TaskPath $it.hive -TaskName $it.name -ErrorAction SilentlyContinue
+    if (-not $t) { L "--  tâche introuvable : $($it.hive)$($it.name)"; return }
+    if ($it.choice -eq 'disable') {
+        try { Disable-ScheduledTask -InputObject $t -ErrorAction Stop | Out-Null
+              R ("Enable-ScheduledTask -TaskPath " + (Q $it.hive) + " -TaskName " + (Q $it.name) + " | Out-Null")
+              L "OK  tâche désactivée : $($it.hive)$($it.name)" }
+        catch { L "ERR tâche $($it.name) : $($_.Exception.Message)" }
+        return
+    }
+    $xmlFile = Join-Path $Bk ('tache-' + ($it.name -replace '[\\/:*?"<>|]', '_') + '.xml')
+    Export-ScheduledTask -TaskPath $it.hive -TaskName $it.name | Set-Content -Path $xmlFile -Encoding Unicode
+    try { Unregister-ScheduledTask -TaskPath $it.hive -TaskName $it.name -Confirm:$false -ErrorAction Stop
+          R ("Register-ScheduledTask -Xml (Get-Content -Raw (Join-Path `$here " + (Q (Split-Path $xmlFile -Leaf)) + ")) -TaskPath " + (Q $it.hive) + " -TaskName " + (Q $it.name) + " | Out-Null")
+          L "OK  tâche supprimée : $($it.hive)$($it.name)" }
+    catch { L "ERR tâche $($it.name) : $($_.Exception.Message)" }
+}
+
+# --------------------------------------------------------------------- programmes
+function Uninstall-Program($it) {
+    $cmd = [string]$it.extra2
+    $quiet = $true
+    if (-not $cmd) { $cmd = [string]$it.extra; $quiet = $false }
+    if ($cmd -match '(?i)msiexec(\.exe)?\s+/[IX]\s*(\{[0-9A-F\-]+\})') {
+        L "..  désinstallation de $($it.label) (Windows Installer)"
+        $p = Start-Process msiexec.exe -ArgumentList "/x $($Matches[2]) /passive /norestart" -Wait -PassThru
+        L "OK  $($it.label) : désinstallation terminée (code $($p.ExitCode))"
+        return
+    }
+    L "..  désinstallation de $($it.label)$(if (-not $quiet) { ' (suis les étapes de son assistant si une fenêtre s''ouvre)' })"
+    $p = Start-Process cmd.exe -ArgumentList ('/c "' + $cmd + '"') -Wait -PassThru
+    L "OK  $($it.label) : désinstalleur terminé (code $($p.ExitCode))"
+}
+function Remove-Appx($it) {
+    $n = $it.name
+    Get-AppxPackage -AllUsers -Name $n | ForEach-Object {
+        try { Remove-AppxPackage -Package $_.PackageFullName -AllUsers -ErrorAction Stop } catch { try { Remove-AppxPackage -Package $_.PackageFullName -ErrorAction Stop } catch { L "ERR appli $n : $($_.Exception.Message)" } }
+    }
+    Get-AppxProvisionedPackage -Online | Where-Object { $_.DisplayName -eq $n } | ForEach-Object { Remove-AppxProvisionedPackage -Online -PackageName $_.PackageName -ErrorAction SilentlyContinue | Out-Null }
+    if (Get-AppxPackage -AllUsers -Name $n) { L "..  appli $n : retirée en partie" } else { L "OK  appli retirée : $($it.label)" }
+}
+
+# --------------------------------------------------------------------- système
+function Set-RegValue([string]$Path, [string]$Name, $Value, [string]$Type = 'DWord') {
+    if (-not (Test-Path $Path)) { New-Item -Path $Path -Force | Out-Null }
+    $old = (Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue).$Name
+    if ($null -eq $old) { R ("Remove-ItemProperty -Path " + (Q $Path) + " -Name " + (Q $Name) + " -ErrorAction SilentlyContinue") }
+    else { R ("Set-ItemProperty -Path " + (Q $Path) + " -Name " + (Q $Name) + " -Value " + (Q ([string]$old))) }
+    New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType $Type -Force | Out-Null
+}
+function Disable-SvcQuiet([string]$n) { Set-Svc ([pscustomobject]@{ name = $n; choice = 'disable'; label = $n }) }
+
+function Do-Sys($it) {
+    switch ($it.name) {
+        'hibernate' { & powercfg.exe /h off; R 'powercfg.exe /h on'; L 'OK  mise en veille prolongée désactivée' }
+        'dns'       { & ipconfig.exe /flushdns | Out-Null; L 'OK  cache DNS vidé' }
+        'prefetch'  { Clear-Contents "$env:windir\Prefetch" }
+        'eventlogs' { & wevtutil.exe el | ForEach-Object { & wevtutil.exe cl "$_" 2>$null }; L 'OK  journaux d''événements effacés' }
+        'restorepoints' {
+            $sc = @(Get-CimInstance Win32_ShadowCopy | Sort-Object InstallDate)
+            if ($sc.Count -gt 1) { $sc | Select-Object -First ($sc.Count - 1) | ForEach-Object { Remove-CimInstance -InputObject $_ -ErrorAction SilentlyContinue } }
+            L "OK  anciens points de restauration supprimés ($([math]::Max(0, $sc.Count - 1)))"
+        }
+        'thumbs' {
+            Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+            Get-ChildItem -Path (Join-Path $Prof 'AppData\Local\Microsoft\Windows\Explorer') -Filter '*cache_*.db' -Force -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+            Remove-Item (Join-Path $Prof 'AppData\Local\IconCache.db') -Force -ErrorAction SilentlyContinue
+            $script:restartExplorer = $true
+            L 'OK  cache des miniatures et icônes vidé'
+        }
+        'telemetry' {
+            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'AllowTelemetry' 0
+            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection' 'DoNotShowFeedbackNotifications' 1
+            Set-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' 'DisabledByGroupPolicy' 1
+            Disable-SvcQuiet 'DiagTrack'; Disable-SvcQuiet 'dmwappushservice'
+            L 'OK  télémétrie désactivée'
+        }
+        'noupdate' {
+            $wu = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate'
+            Set-RegValue "$wu\AU" 'NoAutoUpdate' 1
+            Set-RegValue "$wu\AU" 'NoAutoRebootWithLoggedOnUsers' 1
+            Set-RegValue $wu 'DisableWindowsUpdateAccess' 1
+            Set-RegValue $wu 'SetDisableUXWUAccess' 1
+            Set-RegValue $wu 'DoNotConnectToWindowsUpdateInternetLocations' 1
+            Set-RegValue $wu 'ExcludeWUDriversInQualityUpdate' 1
+            foreach ($s in 'wuauserv', 'UsoSvc', 'DoSvc') { Disable-SvcQuiet $s }
+            foreach ($tp in '\Microsoft\Windows\WindowsUpdate\', '\Microsoft\Windows\UpdateOrchestrator\') {
+                Get-ScheduledTask -TaskPath $tp -ErrorAction SilentlyContinue | Where-Object State -ne 'Disabled' | ForEach-Object {
+                    try { Disable-ScheduledTask -InputObject $_ -ErrorAction Stop | Out-Null; R ("Enable-ScheduledTask -TaskPath " + (Q $_.TaskPath) + " -TaskName " + (Q $_.TaskName) + " | Out-Null") } catch {}
+                }
+            }
+            L 'OK  Windows Update désactivé'
+        }
+        'cleanmgr' {
+            $vc = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
+            Get-ChildItem $vc | ForEach-Object { New-ItemProperty -Path $_.PSPath -Name 'StateFlags6553' -Value 2 -PropertyType DWord -Force -ErrorAction SilentlyContinue | Out-Null }
+            L '..  Nettoyage de disque Windows en cours (plusieurs minutes possibles)'
+            Start-Process cleanmgr.exe -ArgumentList '/sagerun:6553' -Wait
+            L 'OK  Nettoyage de disque Windows terminé'
+        }
+        'dism'      { L '..  DISM : nettoyage de WinSxS (10 à 30 min)'; & Dism.exe /Online /Cleanup-Image /StartComponentCleanup /NoRestart; L "OK  DISM terminé (code $LASTEXITCODE)" }
+        'dismreset' { L '..  DISM : nettoyage profond /ResetBase (10 à 40 min)'; & Dism.exe /Online /Cleanup-Image /StartComponentCleanup /ResetBase /NoRestart; L "OK  DISM /ResetBase terminé (code $LASTEXITCODE)" }
+        'compactos' { L '..  CompactOS : compression des fichiers Windows (10 à 20 min)'; & compact.exe /CompactOS:always | Out-Null; R 'compact.exe /CompactOS:never'; L 'OK  CompactOS activé' }
+    }
+}
+
+# =============================================================================
+$items = @($sel.items)
+$byChoice = $items | Group-Object choice
+$label = @{ delete = 'Supprimer'; move = 'Déplacer'; disable = 'Désactiver'; manual = 'Passer en manuel'; uninstall = 'Désinstaller'; apply = 'Appliquer' }
+Write-Host ''
+Write-Host '  ================== DEBARRAS ==================' -ForegroundColor Cyan
+foreach ($g in ($byChoice | Sort-Object Name)) {
+    $sz = [math]::Round((($g.Group | Measure-Object size -Sum).Sum) / 1GB, 1)
+    $col = 'Cyan'; if ($g.Name -in 'delete', 'uninstall') { $col = 'Red' } elseif ($g.Name -in 'disable', 'manual', 'apply') { $col = 'Yellow' }
+    Write-Host ("  {0} : {1} élément(s){2}" -f $label[$g.Name], $g.Count, $(if ($sz -gt 0) { ", ~$sz Go" } else { '' })) -ForegroundColor $col
+    foreach ($i in $g.Group) {
+        $extra = ''; if ($i.choice -eq 'move') { $extra = "  ->  $($i.dest)" }
+        Write-Host "      - $($i.label)$extra"
+    }
+}
+if ($sel.restorePoint) { Write-Host '  + Point de restauration créé avant de commencer' -ForegroundColor Green }
+Write-Host ''
+Write-Host '  Les suppressions sont définitives. Les services, tâches, démarrage et réglages sont sauvegardés.' -ForegroundColor DarkGray
+$ok = Read-Host '  Tape OUI pour lancer'
+if ($ok -ne 'OUI') { Write-Host '  Annulé. Rien n''a été modifié.'; Remove-Item $Bk -Recurse -Force -ErrorAction SilentlyContinue; Read-Host '  Entrée pour fermer'; exit }
+
+$delCache = $items | Where-Object { $_.cat -eq 'cache' -and $_.choice -eq 'delete' }
+if ($delCache) {
+    $br = Get-Process chrome, msedge, brave, firefox, opera, vivaldi, discord, Code, slack, spotify, Teams -ErrorAction SilentlyContinue
+    if ($br) {
+        Write-Host ('  Programmes ouverts dont le cache sera vidé : ' + (($br | Select-Object -ExpandProperty ProcessName -Unique) -join ', ')) -ForegroundColor Yellow
+        Read-Host '  Ferme-les (sinon une partie du cache sera ignorée), puis appuie sur Entrée'
+    }
+}
+
+$drv = $Sys.Substring(0, 1)
+$freeBefore = @{}; Get-PSDrive -PSProvider FileSystem | ForEach-Object { $freeBefore[$_.Name] = $_.Free }
+L "===== Debarras : début ($($items.Count) éléments) ====="
+
+if ($sel.restorePoint) {
+    L '..  création d''un point de restauration'
+    try {
+        Enable-ComputerRestore -Drive "$Sys\" -ErrorAction SilentlyContinue
+        New-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore' -Name 'SystemRestorePointCreationFrequency' -Value 0 -PropertyType DWord -Force | Out-Null
+        Checkpoint-Computer -Description "Debarras $Stamp" -RestorePointType 'MODIFY_SETTINGS' -ErrorAction Stop
+        L 'OK  point de restauration créé'
+    } catch { L "ERR point de restauration impossible : $($_.Exception.Message)" }
+}
+
+function Pick([string[]]$kinds, [string[]]$choices) { return @($items | Where-Object { $kinds -contains $_.kind -and $choices -contains $_.choice }) }
+
+# 1. Programmes et applications (l'utilisateur est présent pour les assistants)
+foreach ($it in (Pick 'program' 'uninstall')) { Uninstall-Program $it }
+foreach ($it in (Pick 'appx' 'uninstall'))    { Remove-Appx $it }
+# 2. Suppressions de fichiers
+foreach ($it in (Pick 'clear', 'known' 'delete'))           { foreach ($p in $it.paths) { Clear-Contents $p } }
+foreach ($it in (Pick 'deldir' 'delete'))                   { foreach ($p in $it.paths) { Remove-Protected $p } }
+foreach ($it in (Pick 'delfile', 'files', 'file', 'dir', 'dirlink', 'dirlinkdel' 'delete')) { foreach ($p in $it.paths) { Remove-Any $p } }
+foreach ($it in (Pick 'recycle' 'delete'))                  { Clear-RecycleBin -DriveLetter $it.extra -Force -ErrorAction SilentlyContinue; L "OK  corbeille du disque $($it.extra): vidée" }
+# 3. Services, démarrage, tâches
+foreach ($it in (Pick 'svc' 'manual', 'disable', 'delete')) { Set-Svc $it }
+foreach ($it in (Pick 'startup' 'disable', 'delete'))       { Set-Startup $it }
+foreach ($it in (Pick 'task' 'disable', 'delete'))          { Set-Task $it }
+# 4. Réglages système rapides
+$heavy = @('cleanmgr', 'dism', 'dismreset', 'compactos')
+foreach ($it in (Pick 'sys' 'apply' | Where-Object { $heavy -notcontains $_.name })) { Do-Sys $it }
+# 5. Déplacements
+foreach ($it in (Pick 'file', 'files' 'move'))        { Move-Files $it }
+foreach ($it in (Pick 'dir' 'move'))                  { Move-PlainDir $it }
+foreach ($it in (Pick 'dirlink', 'dirlinkdel' 'move')) { Move-WithLink $it }
+foreach ($it in (Pick 'known' 'move'))                { Move-KnownFolder $it }
+# 6. Opérations longues
+foreach ($n in $heavy) { foreach ($it in (Pick 'sys' 'apply' | Where-Object { $_.name -eq $n })) { Do-Sys $it } }
+
+if ($script:restartExplorer) { Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep 2; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }; L 'OK  Explorateur redémarré' }
+
+L '===== Terminé ====='
+Get-PSDrive -PSProvider FileSystem | Where-Object { $freeBefore.ContainsKey($_.Name) } | ForEach-Object {
+    $d = [math]::Round(($_.Free - $freeBefore[$_.Name]) / 1GB, 2)
+    if ([math]::Abs($d) -ge 0.01) { L ("     Disque {0}: {1} Go {2}" -f $_.Name, [math]::Abs($d), $(if ($d -ge 0) { 'libérés' } else { 'utilisés (fichiers déplacés ici)' })) }
+}
+Write-Host ''
+Write-Host "  Journal et sauvegardes : $Bk" -ForegroundColor Green
+if ($script:restoreInit) { Write-Host "  Pour annuler les changements système : $Restore" -ForegroundColor Green }
+Write-Host '  Un redémarrage est conseillé.'
+Read-Host '  Appuie sur Entrée pour fermer'

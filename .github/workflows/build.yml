@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $v = if ($env:GITHUB_REF -like 'refs/tags/v*') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0-dev' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Build
+        shell: powershell
+        run: .\build.ps1 -Version ${{ steps.v.outputs.version }}
+
+      - name: Syntax check (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $files = @('dist\Debarras.ps1', 'src\Engine.ps1', 'build.ps1')
+          $bad = 0
+          foreach ($f in $files) {
+            $err = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$err)
+            if ($err) { $bad++; $err | ForEach-Object { Write-Host "::error file=$f,line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+          }
+          if ($bad) { exit 1 }
+
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          Invoke-ScriptAnalyzer -Path src -Recurse -Severity Error -EnableExit
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Debarras-${{ steps.v.outputs.version }}
+          path: |
+            dist/Debarras.ps1
+            dist/Debarras.cmd
+
+      - name: Release zip
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: Compress-Archive -Path dist\Debarras.ps1, dist\Debarras.cmd, README.md, LICENSE -DestinationPath Debarras-${{ steps.v.outputs.version }}.zip
+
+      - name: GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Debarras-${{ steps.v.outputs.version }}.zip
+          generate_release_notes: true

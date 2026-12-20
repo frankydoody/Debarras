@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Debarras : le grand ménage de Windows</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#f5f6f8; --card:#fff; --ink:#1b2129; --mut:#6b7480; --line:#e2e5ea; --acc:#0f766e; --acc2:#115e59;
+          --del:#dc2626; --delbg:#fef2f2; --mov:#2563eb; --movbg:#eff6ff; --sys:#b45309; --sysbg:#fffbeb; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font:14px/1.45 "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--ink); padding-bottom:110px; }
+  .top { background:#0b1f1d; color:#e6f4f1; }
+  .top .in { max-width:1240px; margin:auto; padding:22px 28px 18px; display:flex; gap:18px; align-items:center; flex-wrap:wrap; }
+  .logo { font-size:26px; font-weight:700; letter-spacing:-.5px; }
+  .logo span { color:#5eead4; }
+  .tag { color:#9fc9c2; }
+  .top .meta { margin-left:auto; color:#9fc9c2; font-size:12px; text-align:right; }
+  .wrap { max-width:1240px; margin:auto; padding:0 28px; display:grid; grid-template-columns:230px 1fr; gap:24px; }
+  nav { position:sticky; top:14px; align-self:start; margin-top:18px; max-height:calc(100vh - 140px); overflow:auto; }
+  nav h4 { margin:14px 0 6px; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--mut); }
+  nav a { display:flex; justify-content:space-between; gap:8px; padding:5px 8px; border-radius:6px; color:var(--ink); text-decoration:none; font-size:13px; }
+  nav a:hover { background:#e9ecef; }
+  nav a b { font-weight:600; color:var(--mut); font-size:12px; font-variant-numeric:tabular-nums; }
+  nav a b.on { color:var(--acc); }
+  .disks { display:flex; gap:10px; margin:18px 0 0; flex-wrap:wrap; }
+  .disk { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px 12px; min-width:190px; font-size:13px; }
+  .disk b { font-size:15px; }
+  .bar { height:5px; background:var(--line); border-radius:3px; margin-top:5px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--acc); }
+  .controls { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; margin-top:14px; display:grid; gap:10px; }
+  .controls .r { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .controls label { font-weight:600; }
+  .controls select, .controls input[type=text], .controls input[type=search] { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:6px; }
+  #destRoot { min-width:280px; }
+  #filter { flex:1; min-width:240px; }
+  .controls small { color:var(--mut); }
+  .chk { display:flex; gap:6px; align-items:center; font-weight:400 !important; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:12px; margin:16px 0; overflow:hidden; scroll-margin-top:12px; }
+  .sh { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .sh h2 { margin:0; font-size:16px; flex:1; min-width:220px; }
+  .sh .tot { color:var(--mut); font-variant-numeric:tabular-nums; margin-right:6px; font-size:13px; }
+  .sh button { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 9px; cursor:pointer; font:inherit; font-size:12px; }
+  .sh button:hover { background:#f1f3f5; }
+  .desc { padding:8px 16px 0; color:var(--mut); margin:0; font-size:13px; }
+  .warnbox { margin:8px 16px 0; padding:8px 10px; border-radius:8px; background:var(--sysbg); color:#78350f; font-size:12.5px; }
+  .list { padding:4px 0; }
+  .row { display:grid; grid-template-columns:1fr 86px 220px; gap:12px; align-items:start; padding:9px 16px; border-top:1px solid #f0f2f4; }
+  .row:first-child { border-top:none; }
+  .row.hide { display:none; }
+  .row.a-delete, .row.a-uninstall { background:var(--delbg); }
+  .row.a-move { background:var(--movbg); }
+  .row.a-disable, .row.a-manual, .row.a-apply { background:var(--sysbg); }
+  .row .t b { font-weight:600; word-break:break-word; }
+  .row small { display:block; color:var(--mut); word-break:break-all; font-size:12px; }
+  .row em { display:block; font-style:normal; color:var(--sys); font-size:12px; }
+  .row .sz { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; padding-top:2px; }
+  .row select { width:100%; font:inherit; padding:4px 6px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  .row .dst { grid-column:1 / -1; display:none; align-items:center; gap:8px; font-size:12px; color:var(--mut); }
+  .row.a-move .dst { display:flex; }
+  .row .dst input { flex:1; font:inherit; font-size:12px; padding:4px 6px; border:1px solid #bfdbfe; border-radius:6px; }
+  .rec { display:inline-block; font-size:11px; color:#15803d; border:1px solid #bbf7d0; background:#f0fdf4; border-radius:4px; padding:0 5px; margin-left:6px; vertical-align:1px; }
+  footer { position:fixed; left:0; right:0; bottom:0; background:#0b1f1d; color:#fff; padding:12px 28px; display:flex; align-items:center; gap:22px; flex-wrap:wrap; z-index:5; }
+  footer .s b { font-size:17px; font-variant-numeric:tabular-nums; }
+  .cd { color:#fca5a5; } .cm { color:#93c5fd; } .cs { color:#fcd34d; }
+  footer button { margin-left:auto; background:#14b8a6; color:#04201c; border:0; border-radius:8px; padding:11px 18px; font:inherit; font-weight:700; cursor:pointer; }
+  footer button:hover { background:#2dd4bf; }
+  #after { display:none; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:16px 18px; margin:16px 0; }
+  code { background:#0b1f1d; color:#d1fae5; padding:8px 10px; border-radius:6px; display:block; margin:8px 0; user-select:all; word-break:break-all; }
+  .empty { padding:14px 16px; color:var(--mut); }
+  a.gh { color:#5eead4; }
+  @media (max-width: 900px) { .wrap { grid-template-columns:1fr; } nav { display:none; } .row { grid-template-columns:1fr 70px; } .row select { grid-column:1 / -1; } }
+</style>
+</head>
+<body>
+<div class="top"><div class="in">
+  <div><div class="logo">Deb<span>arras</span></div><div class="tag">Le grand ménage de Windows : tu choisis, il range.</div></div>
+  <div class="meta" id="meta"></div>
+</div></div>
+
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main>
+    <div class="disks" id="disks"></div>
+    <div class="controls">
+      <div class="r">
+        <label for="drive">Destination des déplacements :</label>
+        <select id="drive"></select>
+        <input type="text" id="destRoot" spellcheck="false">
+      </div>
+      <small>Chaque élément réglé sur « Déplacer » va dans ce dossier en gardant son arborescence. Tu peux changer le chemin élément par élément.</small>
+      <div class="r">
+        <input type="search" id="filter" placeholder="Filtrer la liste (nom, chemin, éditeur…)">
+        <label class="chk"><input type="checkbox" id="onlyChosen"> Afficher seulement les éléments choisis</label>
+        <label class="chk"><input type="checkbox" id="restorePoint" checked> Créer un point de restauration avant</label>
+      </div>
+    </div>
+    <div id="after">
+      <b>Script généré : Debarras-Appliquer.ps1</b> (dans ton dossier de téléchargements).<br>
+      Ouvre PowerShell et lance :
+      <code>powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Debarras-Appliquer.ps1"</code>
+      Il demandera les droits administrateur, affichera tout ce qui va être fait et attendra que tu tapes <b>OUI</b>.
+      Journal, sauvegardes et script de restauration : <b>C:\ProgramData\Debarras</b>.
+    </div>
+    <div id="sections"></div>
+  </main>
+</div>
+
+<footer>
+  <div class="s cd">Supprimer : <b id="fDel">0</b></div>
+  <div class="s cm">Déplacer : <b id="fMov">0</b></div>
+  <div class="s cs">Changements système : <b id="fSys">0</b></div>
+  <div class="s"><b id="fN">0</b> éléments</div>
+  <button id="gen">Générer le script</button>
+</footer>
+
+<script type="text/plain" id="engine">__ENGINE__</script>
+
+<script>
+const DATA = /*__DATA__*/null;
+const GROUPS = [
+  { title:'Fichiers', secs:[
+    {cat:'clean',      title:'Temporaires et restes de Windows', desc:'Sans risque à supprimer.'},
+    {cat:'cache',      title:'Caches', desc:'Navigateurs, outils de développement, jeux. Tout se reconstruit. Le script demandera de fermer les navigateurs.'},
+    {cat:'known',      title:'Dossiers personnels', desc:'Déplacer : tout le dossier va sur la destination et Windows l\'utilisera là. Vider : supprime tout son contenu.'},
+    {cat:'content',    title:'Contenu des dossiers personnels (> 100 Mo)', desc:'Fichiers et sous-dossiers de Téléchargements, Bureau, Vidéos… à trier un par un.'},
+    {cat:'installers', title:'Anciens installateurs', desc:''},
+    {cat:'dups',       title:'Doublons', desc:'Copies identiques (vérifiées par empreinte SHA-256). L\'original le plus ancien est conservé et n\'apparaît pas ici.'},
+    {cat:'bigfile',    title:'Gros fichiers', desc:'Sur tous les disques analysés.'},
+    {cat:'folder',     title:'Gros dossiers du disque Windows', desc:'Déplacer laisse un lien à l\'ancien emplacement : programmes et raccourcis continuent de fonctionner.'},
+    {cat:'drives',     title:'Gros dossiers des autres disques', desc:'Déplacement simple (sans lien) vers la destination choisie.'},
+    {cat:'app',        title:'Programmes et données d\'applications volumineux', desc:'Déplacement avec lien. Ferme le programme avant. Pour retirer un programme, utilise plutôt la section « Programmes installés ».'}
+  ]},
+  { title:'Système', secs:[
+    {cat:'sys',      title:'Options de nettoyage système', desc:''},
+    {cat:'program',  title:'Programmes installés', desc:'Désinstaller lance le désinstalleur du programme (certains demandent quelques clics).'},
+    {cat:'appx',     title:'Applications Windows préinstallées', desc:'Retirées pour tous les utilisateurs et pour les futurs comptes. Réinstallables depuis le Microsoft Store.'},
+    {cat:'startup',  title:'Programmes au démarrage', desc:'Désactiver = comme dans le Gestionnaire des tâches. Supprimer = l\'entrée est retirée (sauvegardée pour restauration).'},
+    {cat:'svc-rec',  title:'Services Windows souvent inutiles', desc:'Désactiver est réversible avec le script de restauration.'},
+    {cat:'svc-3p',   title:'Services des programmes installés', desc:'Supprimer retire le service (une copie .reg est sauvegardée).'},
+    {cat:'svc-ms',   title:'Autres services Windows (avancé)', desc:'Les services vitaux sont exclus de la liste.', warn:'Modifier ou supprimer un service Windows peut casser une fonction (son, réseau, impression, mises à jour…). Change seulement ce que tu connais. Une sauvegarde et un script de restauration sont créés.'},
+    {cat:'task-tel', title:'Tâches planifiées de télémétrie Microsoft', desc:''},
+    {cat:'task',     title:'Tâches planifiées des programmes installés', desc:'Mises à jour automatiques, collecte de données, lanceurs… Supprimer sauvegarde la tâche en XML.'}
+  ]}
+];
+const LBL = { skip:'Ignorer', delete:'Supprimer', move:'Déplacer', manual:'Démarrage manuel', disable:'Désactiver', uninstall:'Désinstaller', apply:'Appliquer' };
+const SPACE_FREE = new Set(['delete','uninstall']);
+const byId = {}; const rows = []; const secs = [];
+
+function fmt(b){ if(!b) return ''; if(b>=1073741824) return (b/1073741824).toFixed(1)+' Go'; if(b>=1048576) return Math.round(b/1048576)+' Mo'; return Math.max(1,Math.round(b/1024))+' Ko'; }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function root(){ let r = document.getElementById('destRoot').value.trim(); if (r && !r.endsWith('\\')) r += '\\'; return r; }
+function defDest(it){ return it.rel ? root() + it.rel : ''; }
+function optLabel(it, a){
+  if (a==='delete' && it.kind==='known') return 'Vider (supprimer le contenu)';
+  if (a==='delete' && it.kind==='svc') return 'Supprimer le service';
+  if (a==='move' && (it.kind==='dirlink'||it.kind==='dirlinkdel')) return 'Déplacer (garder un lien)';
+  return LBL[a];
+}
+
+function render(){
+  const m = DATA.meta;
+  document.getElementById('meta').innerHTML = `${esc(m.computer)} · ${esc(m.user)} · ${esc(m.os)}<br>Analyse du ${esc(m.date)} · ${Number(m.files||0).toLocaleString('fr-CA')} fichiers parcourus · v${esc(m.version)}`;
+  const disks = document.getElementById('disks'), drive = document.getElementById('drive');
+  const others = m.disks.filter(d=>d.name.toUpperCase()!==m.sysDrive.toUpperCase()).sort((a,b)=>b.free-a.free);
+  for (const d of m.disks) {
+    const used = d.total ? (d.total-d.free)/d.total*100 : 0;
+    disks.insertAdjacentHTML('beforeend', `<div class="disk">${esc(d.name)} ${esc(d.label||'')}${d.name.toUpperCase()===m.sysDrive.toUpperCase()?' (Windows)':''} — <b>${fmt(d.free)||'0'}</b> libres / ${fmt(d.total)}<div class="bar"><i style="width:${used.toFixed(0)}%"></i></div></div>`);
+  }
+  for (const d of others) drive.insertAdjacentHTML('beforeend', `<option value="${esc(d.name)}\\">${esc(d.name)} ${esc(d.label||'')} (${fmt(d.free)||'0'} libres)</option>`);
+  drive.insertAdjacentHTML('beforeend', '<option value="">Autre emplacement (chemin ou réseau)…</option>');
+  const dr = document.getElementById('destRoot');
+  dr.value = drive.value || ''; dr.placeholder = 'ex. E:\\  ou  \\\\NAS\\partage\\';
+  drive.onchange = () => { if (drive.value) dr.value = drive.value; else { dr.value=''; dr.focus(); } refreshDests(); };
+  dr.oninput = refreshDests;
+  document.getElementById('filter').oninput = applyFilter;
+  document.getElementById('onlyChosen').onchange = applyFilter;
+
+  const nav = document.getElementById('nav'), host = document.getElementById('sections');
+  for (const g of GROUPS) {
+    nav.insertAdjacentHTML('beforeend', `<h4>${esc(g.title)}</h4>`);
+    for (const s of g.secs) {
+      const its = DATA.items.filter(i=>i.cat===s.cat);
+      if (!its.length) continue;
+      if (!['program','appx','startup','svc-rec','svc-3p','svc-ms','task','task-tel','sys'].includes(s.cat)) its.sort((a,b)=>b.size-a.size);
+      const acts = [...new Set(its.flatMap(i=>i.allowed))];
+      const sec = document.createElement('section'); sec.id = 's-'+s.cat;
+      sec.innerHTML = `<div class="sh"><h2>${esc(s.title)}</h2><span class="tot"></span>
+        ${acts.map(a=>`<button data-a="${a}">Tout : ${esc(LBL[a])}</button>`).join('')}<button data-a="skip">Tout ignorer</button><button data-a="def">Par défaut</button></div>
+        ${s.desc?`<p class="desc">${esc(s.desc)}</p>`:''}${s.warn?`<div class="warnbox">${esc(s.warn)}</div>`:''}<div class="list"></div>`;
+      const list = sec.querySelector('.list');
+      for (const it of its) {
+        byId[it.id] = it;
+        const sub = [];
+        if (it.paths && it.paths.length && it.kind!=='startup') sub.push(it.paths.slice(0,3).map(esc).join('<br>') + (it.paths.length>3?`<br>… et ${it.paths.length-3} autres`:''));
+        if (it.info) sub.push(esc(it.info));
+        const row = document.createElement('div'); row.className='row'; row.dataset.id = it.id;
+        row._text = (it.label+' '+(it.paths||[]).join(' ')+' '+(it.info||'')+' '+(it.name||'')).toLowerCase();
+        row.innerHTML = `<div class="t"><b>${esc(it.label)}</b>${it.rec?'<span class="rec">conseillé</span>':''}<small>${sub.join('<br>')}</small>${it.note?`<em>${esc(it.note)}</em>`:''}</div>
+          <div class="sz">${fmt(it.size)}</div>
+          <select>${['skip',...it.allowed].map(a=>`<option value="${a}">${esc(optLabel(it,a))}</option>`).join('')}</select>
+          <div class="dst">vers <input spellcheck="false"></div>`;
+        const sel = row.querySelector('select'), inp = row.querySelector('.dst input');
+        sel.value = it.def || 'skip';
+        inp.value = defDest(it); inp.dataset.auto = '1';
+        inp.oninput = () => { inp.dataset.auto = inp.value.trim() ? '0' : '1'; };
+        inp.onblur = () => { if (!inp.value.trim()) { inp.value = defDest(it); inp.dataset.auto='1'; } };
+        sel.onchange = () => { paint(row); update(); };
+        paint(row); list.appendChild(row); rows.push(row);
+      }
+      sec.querySelectorAll('.sh button').forEach(b=>b.onclick=()=>{
+        list.querySelectorAll('.row:not(.hide)').forEach(r=>{ const it = byId[r.dataset.id], s = r.querySelector('select');
+          const a = b.dataset.a; s.value = a==='def' ? (it.def||'skip') : (a==='skip'||it.allowed.includes(a)) ? a : s.value; paint(r); });
+        update();
+      });
+      sec._tot = sec.querySelector('.tot'); sec._list = list;
+      const link = document.createElement('a'); link.href = '#s-'+s.cat; link.innerHTML = `<span>${esc(s.title)}</span><b></b>`;
+      sec._nav = link.querySelector('b'); nav.appendChild(link);
+      host.appendChild(sec); secs.push(sec);
+    }
+  }
+  nav.insertAdjacentHTML('beforeend', '<h4>Projet</h4><a href="https://github.com/frankydoody/debarras" target="_blank" rel="noopener"><span>Debarras sur GitHub</span></a>');
+  update();
+}
+
+function paint(row){ const v = row.querySelector('select').value; row.className = 'row' + (v==='skip'?'':' a-'+v) + (row.classList.contains('hide')?' hide':''); }
+function refreshDests(){ for (const r of rows) { const inp = r.querySelector('.dst input'); if (inp.dataset.auto==='1') inp.value = defDest(byId[r.dataset.id]); } }
+function applyFilter(){
+  const q = document.getElementById('filter').value.trim().toLowerCase(), only = document.getElementById('onlyChosen').checked;
+  for (const r of rows) { const hide = (q && !r._text.includes(q)) || (only && r.querySelector('select').value==='skip'); r.classList.toggle('hide', hide); }
+  for (const s of secs) s.style.display = s._list.querySelector('.row:not(.hide)') ? '' : 'none';
+}
+function choices(){
+  return rows.map(r=>({ it:byId[r.dataset.id], choice:r.querySelector('select').value, dest:r.querySelector('.dst input').value.trim() })).filter(c=>c.choice!=='skip');
+}
+function update(){
+  let d=0, mv=0, sy=0; const ch = choices();
+  for (const c of ch) { if (c.choice==='move') mv += c.it.size||0; else if (SPACE_FREE.has(c.choice)) d += c.it.size||0; if (['svc','startup','task','sys','appx','program'].includes(c.it.kind)) sy++; }
+  document.getElementById('fDel').textContent = fmt(d)||'0';
+  document.getElementById('fMov').textContent = fmt(mv)||'0';
+  document.getElementById('fSys').textContent = sy;
+  document.getElementById('fN').textContent = ch.length;
+  for (const sec of secs) {
+    let n=0, s=0; sec._list.querySelectorAll('.row').forEach(r=>{ const v=r.querySelector('select').value; if (v!=='skip'){ n++; s += byId[r.dataset.id].size||0; } });
+    const total = sec._list.querySelectorAll('.row').length;
+    sec._tot.textContent = `${n}/${total} choisi(s)` + (s? ` · ${fmt(s)}`:'');
+    sec._nav.textContent = n ? `${n}/${total}` : total; sec._nav.className = n ? 'on' : '';
+  }
+  if (document.getElementById('onlyChosen').checked) applyFilter();
+}
+
+document.getElementById('gen').onclick = () => {
+  const ch = choices();
+  if (!ch.length) { alert('Aucun élément n\'a d\'action choisie.'); return; }
+  const sys = DATA.meta.sysDrive.toUpperCase();
+  let warnedSame = false;
+  for (const c of ch.filter(c=>c.choice==='move')) {
+    if (!/^[A-Za-z]:\\/.test(c.dest) && !/^\\\\[^\\]+\\[^\\]+/.test(c.dest)) { alert('Chemin de destination invalide pour « ' + c.it.label + ' » :\n' + (c.dest||'(vide)') + '\n\nChoisis une destination en haut de la page.'); return; }
+    const src = (c.it.paths[0]||'').toUpperCase();
+    if (!warnedSame && c.dest.substring(0,2).toUpperCase() === src.substring(0,2)) {
+      if (!confirm('« ' + c.it.label + ' » serait déplacé sur le même disque, ce qui ne libère pas de place. Continuer quand même ?')) return;
+      warnedSame = true;
+    }
+  }
+  const risky = ch.filter(c=>c.it.cat==='svc-ms' && c.choice==='delete').length;
+  if (risky && !confirm(risky + ' service(s) Windows seront SUPPRIMÉS. Une sauvegarde .reg sera faite, mais certaines fonctions de Windows peuvent cesser de marcher. Continuer ?')) return;
+  const payload = JSON.stringify({ version: DATA.meta.version, sysDrive: DATA.meta.sysDrive, sid: DATA.meta.sid, profile: DATA.meta.profile,
+    restorePoint: document.getElementById('restorePoint').checked,
+    items: ch.map(c=>({ id:c.it.id, cat:c.it.cat, kind:c.it.kind, label:c.it.label, paths:c.it.paths, size:c.it.size, reg:c.it.reg, name:c.it.name,
+                        hive:c.it.hive, extra:c.it.extra, extra2:c.it.extra2, choice:c.choice, dest: c.choice==='move' ? c.dest : '' })) });
+  const b64 = btoa(unescape(encodeURIComponent(payload)));
+  const engine = document.getElementById('engine').textContent.replace('__SELECTION_B64__', ()=>b64).replace(/\r?\n/g, '\r\n');
+  const blob = new Blob(['\ufeff' + engine], {type:'application/octet-stream'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Debarras-Appliquer.ps1';
+  document.body.appendChild(a); a.click(); a.remove();
+  const after = document.getElementById('after'); after.style.display='block'; after.scrollIntoView({behavior:'smooth'});
+};
+
+render();
+</script>
+</body>
+</html>

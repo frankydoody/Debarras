@@ -1,0 +1,6 @@
+Debarras-rapport/
+*.log
+*.zip
+.vs/
+.vscode/
+Thumbs.db
