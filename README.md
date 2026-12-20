@@ -58,7 +58,7 @@ Pour lancer le nettoyage plus tard ou relire le code, choisis « Enregistrer un 
 - **`Restaurer.ps1`** est généré dans ce dossier : il remet les services, tâches, entrées de démarrage et réglages comme avant.
 - Les **services vitaux** de Windows (RPC, réseau, son, sécurité, Windows Installer…) ne sont jamais proposés.
 - Les déplacements utilisent `robocopy` ; si une copie échoue, l'original n'est pas touché. Un dossier en cours d'utilisation n'est pas déplacé.
-- Pendant le vidage des dossiers temporaires et des caches, l'emplacement réel de chaque fichier est vérifié : un lien ou une jonction qui pointe ailleurs n'est jamais suivi.
+- Pendant le vidage des dossiers temporaires et des caches, l'emplacement réel de chaque fichier est vérifié : un lien ou une jonction qui pointe ailleurs n'est suivi que s'il a été créé par un administrateur ou par toi. Un déplacement ne peut jamais viser le dossier de Windows, Program Files ou ProgramData.
 
 **Ce qui ne s'annule pas :** les fichiers supprimés (ils ne passent pas par la corbeille, sinon on ne libérerait rien) et les programmes désinstallés.
 
@@ -87,7 +87,7 @@ build.ps1         assemble le tout dans dist/Debarras.ps1
 ```
 
 ```powershell
-.\build.ps1 -Version 1.1.0
+.\build.ps1 -Version 1.1.1
 ```
 
 « Lancer le nettoyage » enregistre `Debarras-choix.json`, qui contient seulement des numéros d'éléments et des actions. La fenêtre de l'analyse le lit dans Téléchargements, reprend les chemins et commandes de sa propre analyse, puis lance le moteur. « Enregistrer un script » produit un `Debarras-Appliquer.ps1` autonome. Tout se passe en local.

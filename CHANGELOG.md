@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 (2026-12-20)
+
+- Sécurité : un fichier de choix contenant `"token": true` était accepté sans connaître le jeton de l'analyse. Un site web qui fait télécharger un fichier `Debarras-choix.json` pendant que la fenêtre d'analyse attend pouvait donc proposer ses propres choix ; le résumé et `OUI` restaient obligatoires. Le jeton est maintenant comparé strictement.
+- Sécurité : un déplacement ne peut plus viser le dossier de Windows, Program Files ou ProgramData, même par un lien placé en chemin.
+- Sécurité : un cache ou un dossier temporaire redirigé vers un autre disque n'est vidé que si le lien a été créé par un administrateur ou par la personne qui lance le nettoyage. Un autre compte ne peut plus faire vider un dossier qui ne lui appartient pas.
+
 ## 1.1.0 (2026-12-20)
 
 - Nouvel affichage « Simple », ouvert par défaut : graphique des disques avant et après le nettoyage, étapes à activer d'un clic, graphique de ce qui prend de la place. La liste complète reste dans « Avancé ».

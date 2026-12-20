@@ -1,6 +1,6 @@
 # Assemble dist/Debarras.ps1 à partir de src/ (Scanner + page + moteur).
-#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Version 1.1.0
-param([string]$Version = '1.1.0')
+#   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Version 1.1.1
+param([string]$Version = '1.1.1')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $utf8 = New-Object Text.UTF8Encoding $false

@@ -117,6 +117,9 @@ public static class DbxClean {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr FindFirstFileW(string p, out Find f);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool FindNextFileW(IntPtr h, out Find f);
     [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
+    [DllImport("advapi32.dll")]
+    static extern uint GetSecurityInfo(SafeFileHandle h, int type, uint info, out IntPtr owner, IntPtr grp, IntPtr dacl, IntPtr sacl, out IntPtr sd);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr p);
 
     const uint READ = 0x80, READWRITEDELETE = 0x10180, LINK = 0x400, DIR = 0x10;
     static SafeFileHandle Open(string p, uint access, bool follow) {
@@ -135,6 +138,25 @@ public static class DbxClean {
             if (f == null) return null;
             return f.StartsWith(@"\\?\UNC\") ? @"\\" + f.Substring(8) : f.Substring(4);
         }
+    }
+    // Propriétaire de chaque lien ou jonction rencontré le long d'un chemin ("?" si illisible)
+    public static string[] LinkOwners(string p) {
+        List<string> r = new List<string>();
+        if (p.StartsWith(@"\\")) { r.Add("?"); return r.ToArray(); }
+        string[] parts = p.TrimEnd('\\').Split('\\');
+        string cur = parts[0];
+        for (int k = 1; k < parts.Length; k++) {
+            cur += @"\" + parts[k];
+            using (SafeFileHandle h = Open(Long(cur), READ | 0x20000, false)) {
+                Info i;
+                if (h.IsInvalid || !GetFileInformationByHandle(h, out i)) { r.Add("?"); break; }
+                if ((i.Attr & LINK) == 0) continue;
+                IntPtr owner, sd;
+                if (GetSecurityInfo(h, 1, 1, out owner, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, out sd) != 0) { r.Add("?"); continue; }
+                try { r.Add(new System.Security.Principal.SecurityIdentifier(owner).Value); } finally { LocalFree(sd); }
+            }
+        }
+        return r.ToArray();
     }
     static long Time(uint lo, uint hi) { return ((long)hi << 32) | lo; }
     static bool Delete(SafeFileHandle h, uint attr) {
@@ -184,7 +206,14 @@ function Clear-Safe([string]$p, [datetime]$limit) {
     $real = [DbxClean]::Real($p)
     if (-not $real) { L "..  inaccessible, ignoré : $p"; return }
     # Un cache déplacé sur un autre disque est vidé là-bas ; une redirection vers le disque Windows est suspecte
-    if ($real.TrimEnd('\') -ne $p.TrimEnd('\') -and $real.StartsWith($Sys, [StringComparison]::OrdinalIgnoreCase)) { L "--  ignoré par sécurité : $p est redirigé vers $real"; return }
+    if ($real.TrimEnd('\') -ne $p.TrimEnd('\')) {
+        if ($real.StartsWith($Sys, [StringComparison]::OrdinalIgnoreCase)) { L "--  ignoré par sécurité : $p est redirigé vers $real"; return }
+        # Suivi seulement si chaque lien en chemin a été créé par un administrateur, le système ou la personne qui lance le nettoyage :
+        # un autre compte ne peut pas faire vider un dossier qui ne lui appartient pas
+        $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        $trusted = 'S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464', $me
+        if (@([DbxClean]::LinkOwners($p) | Where-Object { $trusted -notcontains $_ }).Count) { L "--  ignoré par sécurité : $p est redirigé vers $real par un lien créé par un autre compte"; return }
+    }
     $n = [DbxClean]::Clear($real, $limit)
     if ($n -lt 0) { L "--  ignoré par sécurité : $p a changé d'emplacement" } else { L "OK  vidé : $p ($n fichiers supprimés)" }
 }
@@ -260,6 +289,18 @@ function Remove-Duplicate($it) {
 function Test-Dest([string]$dst) {
     $root = [IO.Path]::GetPathRoot($dst)
     if (-not $root -or -not (Test-Path -LiteralPath $root)) { L "ERR destination inaccessible : $dst"; return $false }
+    # Jamais dans les dossiers de Windows ou des programmes, même par un lien placé en chemin
+    try { $full = [IO.Path]::GetFullPath($dst) } catch { L "ERR destination invalide : $dst"; return $false }
+    $near = $full
+    while ($near -and -not (Test-Path -LiteralPath $near)) { $near = Split-Path $near -Parent }
+    $check = @($full)
+    if ($near) { Initialize-Clean; $r = [DbxClean]::Real($near); if ($r) { $check += $r } }
+    foreach ($p in $check) {
+        $p = $p.TrimEnd('\') + '\'
+        foreach ($b in @($env:windir, $env:ProgramFiles, $env:ProgramW6432, ${env:ProgramFiles(x86)}, $env:ProgramData)) {
+            if ($b -and $p.StartsWith($b.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { L "ERR destination refusée (dossier de Windows ou des programmes) : $dst"; return $false }
+        }
+    }
     return $true
 }
 function Invoke-Robo([string]$src, [string]$dst, [bool]$move) {

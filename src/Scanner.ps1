@@ -866,15 +866,26 @@ Write-Host ''
 # --- Lancement direct --------------------------------------------------------
 # La page enregistre seulement des numéros d'éléments et des actions (Debarras-choix.json). Les chemins, services et
 # commandes viennent de l'analyse en mémoire : un fichier modifié ne peut rien faire exécuter d'autre.
+# Destination d'un déplacement : jamais dans les dossiers de Windows ou des programmes
+function Test-SafeDest([string]$Dest) {
+    if ($Dest -notmatch '^([A-Za-z]:\\|\\\\(?![?.]\\)[^\\]+\\[^\\]+)') { return $false }
+    try { $full = [IO.Path]::GetFullPath($Dest).TrimEnd('\') + '\' } catch { return $false }
+    foreach ($b in @($env:windir, $env:ProgramFiles, $env:ProgramW6432, ${env:ProgramFiles(x86)}, $env:ProgramData)) {
+        if ($b -and $full.StartsWith($b.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    }
+    return $true
+}
 function Read-Choice([string]$File) {
     try { $c = [IO.File]::ReadAllText($File, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { return $null }
-    if (-not $c -or $c.token -cne $token) { return $null }
+    # Comparaison stricte : avec -cne, une valeur true (ou d'un autre type) passait pour le bon jeton
+    if (-not $c -or -not ($c.token -is [string]) -or -not [string]::Equals($c.token, $token, [StringComparison]::Ordinal)) { return $null }
     $map = @{}; foreach ($i in $items) { $map[[int]$i.id] = $i }
     $done = @{}; $list = New-Object System.Collections.Generic.List[object]
-    foreach ($x in $c.items) {
-        $id = [int]$x.id; $i = $map[$id]; $do = [string]$x.choice; $dest = ''
+    foreach ($x in @($c.items)) {
+        $id = 0; if (-not [int]::TryParse([string]$x.id, [ref]$id)) { continue }
+        $i = $map[$id]; $do = [string]$x.choice; $dest = ''
         if (-not $i -or $done.ContainsKey($id) -or $i.allowed -cnotcontains $do) { continue }
-        if ($do -eq 'move') { $dest = [string]$x.dest; if ($dest -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)') { continue } }
+        if ($do -eq 'move') { $dest = [string]$x.dest; if (-not (Test-SafeDest $dest)) { continue } }
         $done[$id] = 1
         $list.Add([pscustomobject]@{ id = $id; cat = $i.cat; kind = $i.kind; label = $i.label; paths = @($i.paths); size = $i.size; reg = $i.reg; name = $i.name
             hive = $i.hive; extra = $i.extra; extra2 = $i.extra2; choice = $do; dest = $dest })
