@@ -14,12 +14,10 @@ Gratuit, open source (MIT), sans installation, sans compte, sans télémétrie, 
 1. Télécharge la dernière version dans [Releases](../../releases) et décompresse-la.
 2. Double-clique sur **`Debarras.cmd`** (ou lance `powershell -ExecutionPolicy Bypass -File .\Debarras.ps1`).
 3. Accepte la demande d'administrateur. L'analyse ne modifie rien.
-4. La page s'ouvre dans ton navigateur. Pour chaque élément, choisis l'action, puis clique sur **Générer le script**.
-5. Lance le script téléchargé :
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Debarras-Appliquer.ps1"
-   ```
-   Il affiche la liste complète de ce qui va être fait et attend `OUI`.
+4. La page s'ouvre dans ton navigateur. L'affichage **Simple** montre tes disques en graphique et propose des étapes claires ; les choix sans risque sont déjà activés. L'affichage **Avancé** donne la liste complète, élément par élément.
+5. Clique sur **Lancer le nettoyage** et relis le résumé. Garde la fenêtre de l'analyse ouverte : elle ouvre une nouvelle fenêtre, où tu tapes `OUI` pour commencer.
+
+Pour lancer le nettoyage plus tard ou relire le code, choisis « Enregistrer un script » dans le résumé, puis fais un clic droit sur `Debarras-Appliquer.ps1` et « Exécuter avec PowerShell ».
 
 > Windows SmartScreen ou ton navigateur peuvent avertir qu'un script téléchargé n'est pas signé : choisis « Conserver » / « Exécuter quand même ». Le code est lisible ici, ligne par ligne.
 
@@ -46,6 +44,7 @@ Gratuit, open source (MIT), sans installation, sans compte, sans télémétrie, 
 | Programmes installés | Désinstaller |
 | Applications Windows préinstallées (Actualités, Météo, Solitaire, Clipchamp, Candy Crush…) | Désinstaller (pour tous les comptes) |
 | Programmes au démarrage | Désactiver ou Supprimer |
+| Services non nécessaires, présentés par des questions simples (« Utilises-tu une imprimante ? », Bluetooth, Xbox, accès à distance…) selon le matériel trouvé | Démarrage manuel ou Désactiver |
 | Services : souvent inutiles, programmes tiers, autres services Windows | Démarrage manuel, Désactiver ou Supprimer |
 | Tâches planifiées : télémétrie Microsoft et programmes tiers | Désactiver ou Supprimer |
 
@@ -54,10 +53,12 @@ Gratuit, open source (MIT), sans installation, sans compte, sans télémétrie, 
 - **L'analyse est en lecture seule.** Seul le script généré modifie quelque chose, et seulement ce que tu as choisi.
 - **Confirmation obligatoire :** le script liste tout et attend `OUI`.
 - **Point de restauration** créé avant de commencer (case cochée par défaut).
-- **Sauvegardes** dans `C:\ProgramData\Debarras\sauvegarde-<date>\` : export `.reg` de chaque service supprimé, XML de chaque tâche supprimée, raccourcis de démarrage retirés, journal complet.
+- **Résumé avant de lancer** : ce qui sera libéré, disque par disque, et une case à cocher de plus si des fichiers personnels vont être supprimés. Les choix délicats (applications préinstallées, Windows.old, services) ne sont jamais activés d'avance.
+- **Sauvegardes** dans `%ProgramData%\Debarras\sauvegarde-<date>\` : export `.reg` de chaque service supprimé, XML de chaque tâche supprimée, raccourcis de démarrage retirés, journal complet. Ce dossier n'est modifiable que par les administrateurs.
 - **`Restaurer.ps1`** est généré dans ce dossier : il remet les services, tâches, entrées de démarrage et réglages comme avant.
 - Les **services vitaux** de Windows (RPC, réseau, son, sécurité, Windows Installer…) ne sont jamais proposés.
 - Les déplacements utilisent `robocopy` ; si une copie échoue, l'original n'est pas touché. Un dossier en cours d'utilisation n'est pas déplacé.
+- Pendant le vidage des dossiers temporaires et des caches, l'emplacement réel de chaque fichier est vérifié : un lien ou une jonction qui pointe ailleurs n'est jamais suivi.
 
 **Ce qui ne s'annule pas :** les fichiers supprimés (ils ne passent pas par la corbeille, sinon on ne libérerait rien) et les programmes désinstallés.
 
@@ -86,10 +87,10 @@ build.ps1         assemble le tout dans dist/Debarras.ps1
 ```
 
 ```powershell
-.\build.ps1 -Version 1.0.1
+.\build.ps1 -Version 1.1.0
 ```
 
-La page embarque le moteur ; quand tu cliques sur « Générer », elle y insère tes choix et télécharge `Debarras-Appliquer.ps1`. Tout se passe en local.
+« Lancer le nettoyage » enregistre `Debarras-choix.json`, qui contient seulement des numéros d'éléments et des actions. La fenêtre de l'analyse le lit dans Téléchargements, reprend les chemins et commandes de sa propre analyse, puis lance le moteur. « Enregistrer un script » produit un `Debarras-Appliquer.ps1` autonome. Tout se passe en local.
 
 ## Contribuer
 
@@ -109,10 +110,10 @@ Créé par **Francis Côté** ([@frankydoody](https://github.com/frankydoody)), 
 
 Free, open source (MIT), portable, no account, no telemetry, works offline.
 
-**Quick start:** download the latest [release](../../releases), double-click `Debarras.cmd`, accept the admin prompt, pick actions in the page, click **Générer le script**, then run the downloaded `Debarras-Appliquer.ps1`.
+**Quick start:** download the latest [release](../../releases), double-click `Debarras.cmd`, accept the admin prompt, review the choices in the page (simple view by default, full list under **Avancé**), click **Lancer le nettoyage**, then type `OUI` in the window that opens. Keep the scan window open until then.
 
-**Features:** temp files and Windows leftovers, browser/dev/game caches, recycle bins on every drive, relocating user folders (Downloads, Desktop, Documents…) with Windows updated to the new location, per-item sorting of large content, old installers, duplicates (fully compared with the original right before deletion), large files and folders on every drive, moving programs with a junction so they keep working, full Disk Cleanup, WinSxS/DISM, CompactOS, hibernation, restore points, event logs, thumbnails, DNS, telemetry, Windows Update, uninstalling programs and bloatware apps, startup entries, services (manual/disable/delete) and scheduled tasks.
+**Features:** temp files and Windows leftovers, browser/dev/game caches, recycle bins on every drive, relocating user folders (Downloads, Desktop, Documents…) with Windows updated to the new location, per-item sorting of large content, old installers, duplicates (fully compared with the original right before deletion), large files and folders on every drive, moving programs with a junction so they keep working, full Disk Cleanup, WinSxS/DISM, CompactOS, hibernation, restore points, event logs, thumbnails, DNS, telemetry, Windows Update, uninstalling programs and bloatware apps, startup entries, services (manual/disable/delete, plus plain-language questions such as "Do you use a printer?") and scheduled tasks. A simple view shows your drives before/after the clean-up as a chart.
 
-**Safety:** read-only scan, mandatory confirmation, restore point, `.reg`/XML backups and a generated `Restaurer.ps1` (restore script) in `C:\ProgramData\Debarras`. Critical Windows services are never listed. Deleted files and uninstalled programs cannot be restored.
+**Safety:** read-only scan, mandatory confirmation, restore point, `.reg`/XML backups and a generated `Restaurer.ps1` (restore script) in an admin-only `%ProgramData%\Debarras` folder; links and junctions inside temp and cache folders are never followed. Critical Windows services are never listed. Deleted files and uninstalled programs cannot be restored.
 
 The interface is in French for now; translations are welcome.

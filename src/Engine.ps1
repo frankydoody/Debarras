@@ -19,8 +19,25 @@ try { $Host.UI.RawUI.WindowTitle = 'Debarras : application des choix' } catch {}
 
 $Stamp  = Get-Date -Format 'yyyyMMdd-HHmmss'
 $Base   = Join-Path $env:ProgramData 'Debarras'
+# Dossier que seuls les administrateurs peuvent modifier. Refusé s'il a été préparé par un autre compte ou si c'est un lien.
+function New-SafeDir([string]$Path, [string]$Owner = 'S-1-5-32-544') {
+    $o = New-Object Security.Principal.SecurityIdentifier $Owner
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetOwner($o)
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($r in @(@($Owner, 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier $r[0]), $r[1], 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+    }
+    if (-not (Test-Path -LiteralPath $Path)) { [void][IO.Directory]::CreateDirectory($Path, $acl) }
+    $d = New-Object IO.DirectoryInfo $Path
+    $who = $d.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
+    if (($d.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $who -notin $Owner, 'S-1-5-18') { throw "Dossier non fiable : $Path" }
+    $d.SetAccessControl($acl)
+}
+# Les sauvegardes servent à un script de restauration lancé en administrateur : personne d'autre ne doit pouvoir les modifier
+try { New-SafeDir $Base } catch { $Base = Join-Path $env:ProgramData ('Debarras-' + [guid]::NewGuid().ToString('N')); New-SafeDir $Base }
 $Bk     = Join-Path $Base "sauvegarde-$Stamp"
-New-Item -ItemType Directory -Force -Path $Bk | Out-Null
+try { New-SafeDir $Bk } catch { $Bk += '-' + [guid]::NewGuid().ToString('N'); New-SafeDir $Bk }
 $Log     = Join-Path $Bk 'journal.txt'
 $Restore = Join-Path $Bk 'Restaurer.ps1'
 $script:restartExplorer = $false
@@ -66,16 +83,110 @@ function Clear-Contents([string]$p) {
     }
     L "OK  vidé : $p"
 }
-# Dossiers Temp : ne touche pas aux fichiers de moins de 24 heures (installation ou programme en cours)
-function Clear-Old([string]$p, [datetime]$limit) {
-    foreach ($c in @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue)) {
-        if ($c.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
-        if ($c.PSIsContainer) {
-            $old = $c.LastWriteTime -lt $limit
-            Clear-Old $c.FullName $limit
-            if ($old) { try { [IO.Directory]::Delete($c.FullName) } catch {} }   # échoue si le dossier n'est pas vide
-        } elseif ($c.LastWriteTime -lt $limit -and $c.CreationTime -lt $limit) { Remove-Item -LiteralPath $c.FullName -Force -ErrorAction SilentlyContinue }
+# Vide un dossier temporaire ou un cache. Ces dossiers appartiennent à un utilisateur alors que le script est administrateur :
+# chaque fichier est ouvert, son emplacement réel est vérifié, puis c'est ce fichier ouvert qui est supprimé.
+# Un lien ou une jonction, même placé pendant le nettoyage, ne peut donc pas faire supprimer des fichiers ailleurs.
+function Initialize-Clean {
+    if ('DbxClean' -as [type]) { return }
+    Add-Type -Language CSharp -TypeDefinition @'
+using System;
+using System.Text;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+public static class DbxClean {
+    [StructLayout(LayoutKind.Sequential)]
+    struct Info { public uint Attr, CLo, CHi, ALo, AHi, WLo, WHi, Volume, SizeHi, SizeLo, Links, IndexHi, IndexLo; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Basic { public long Creation, Access, Write, Change; public uint Attr; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Find {
+        public uint Attr, CLo, CHi, ALo, AHi, WLo, WHi, SizeHi, SizeLo, R0, R1;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string Short;
     }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sec, uint mode, uint flags, IntPtr tpl);
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetFileInformationByHandle(SafeFileHandle h, out Info i);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern uint GetFinalPathNameByHandleW(SafeFileHandle h, StringBuilder b, uint n, uint flags);
+    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    static extern bool SetBasic(SafeFileHandle h, int cls, ref Basic b, uint n);
+    [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+    static extern bool SetDelete(SafeFileHandle h, int cls, ref int del, uint n);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr FindFirstFileW(string p, out Find f);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern bool FindNextFileW(IntPtr h, out Find f);
+    [DllImport("kernel32.dll")] static extern bool FindClose(IntPtr h);
+
+    const uint READ = 0x80, READWRITEDELETE = 0x10180, LINK = 0x400, DIR = 0x10;
+    static SafeFileHandle Open(string p, uint access, bool follow) {
+        return CreateFileW(p, access, 7, IntPtr.Zero, 3, follow ? 0x02000000u : 0x02200000u, IntPtr.Zero);
+    }
+    static string Final(SafeFileHandle h) {
+        StringBuilder b = new StringBuilder(32768);
+        uint n = GetFinalPathNameByHandleW(h, b, 32768, 0);
+        return n == 0 || n >= 32768 ? null : b.ToString();
+    }
+    static string Long(string p) { p = p.TrimEnd('\\'); return p.StartsWith(@"\\") ? @"\\?\UNC\" + p.Substring(2) : @"\\?\" + p; }
+    // Emplacement réel d'un dossier, une fois les liens suivis
+    public static string Real(string p) {
+        using (SafeFileHandle h = Open(Long(p), READ, true)) {
+            string f = h.IsInvalid ? null : Final(h);
+            if (f == null) return null;
+            return f.StartsWith(@"\\?\UNC\") ? @"\\" + f.Substring(8) : f.Substring(4);
+        }
+    }
+    static long Time(uint lo, uint hi) { return ((long)hi << 32) | lo; }
+    static bool Delete(SafeFileHandle h, uint attr) {
+        if ((attr & 1) != 0) { Basic b = new Basic(); b.Attr = 0x80; SetBasic(h, 0, ref b, (uint)Marshal.SizeOf(typeof(Basic))); }
+        int yes = 1;
+        return SetDelete(h, 4, ref yes, 1);
+    }
+    static int Walk(string dir, long limit) {
+        List<string> names = new List<string>();
+        Find f;
+        IntPtr s = FindFirstFileW(dir + @"\*", out f);
+        if (s == new IntPtr(-1)) return 0;
+        try { do { if (f.Name != "." && f.Name != "..") names.Add(f.Name); } while (FindNextFileW(s, out f)); } finally { FindClose(s); }
+        int n = 0;
+        foreach (string name in names) {
+            string p = dir + @"\" + name;
+            bool canDelete = true;
+            SafeFileHandle h = Open(p, READWRITEDELETE, false);
+            if (h.IsInvalid) { h.Dispose(); canDelete = false; h = Open(p, READ, false); }
+            using (h) {
+                Info i;
+                if (h.IsInvalid || !GetFileInformationByHandle(h, out i) || (i.Attr & LINK) != 0) continue;
+                if (!String.Equals(Final(h), p, StringComparison.OrdinalIgnoreCase)) continue;
+                bool old = Time(i.WLo, i.WHi) < limit;
+                if ((i.Attr & DIR) != 0) { n += Walk(p, limit); if (old && canDelete) Delete(h, i.Attr); }
+                else if (old && Time(i.CLo, i.CHi) < limit && canDelete && Delete(h, i.Attr)) n++;
+            }
+        }
+        return n;
+    }
+    // Renvoie le nombre de fichiers supprimés, ou -1 si le dossier n'est pas (ou plus) à cet emplacement
+    public static int Clear(string root, DateTime limit) {
+        string p = Long(root);
+        using (SafeFileHandle h = Open(p, READ, false)) {
+            Info i;
+            if (h.IsInvalid || !GetFileInformationByHandle(h, out i) || (i.Attr & LINK) != 0) return -1;
+            if (!String.Equals(Final(h), p, StringComparison.OrdinalIgnoreCase)) return -1;
+            return Walk(p, limit.ToFileTimeUtc());
+        }
+    }
+}
+'@
+}
+function Clear-Safe([string]$p, [datetime]$limit) {
+    if (-not (Test-Path -LiteralPath $p)) { return }
+    Initialize-Clean
+    $real = [DbxClean]::Real($p)
+    if (-not $real) { L "..  inaccessible, ignoré : $p"; return }
+    # Un cache déplacé sur un autre disque est vidé là-bas ; une redirection vers le disque Windows est suspecte
+    if ($real.TrimEnd('\') -ne $p.TrimEnd('\') -and $real.StartsWith($Sys, [StringComparison]::OrdinalIgnoreCase)) { L "--  ignoré par sécurité : $p est redirigé vers $real"; return }
+    $n = [DbxClean]::Clear($real, $limit)
+    if ($n -lt 0) { L "--  ignoré par sécurité : $p a changé d'emplacement" } else { L "OK  vidé : $p ($n fichiers supprimés)" }
 }
 function Remove-Protected([string]$p) {
     if (-not (Test-Path -LiteralPath $p)) { return }
@@ -405,7 +516,7 @@ if ($sel.restorePoint) { Write-Host '  + Point de restauration créé avant de c
 Write-Host ''
 Write-Host '  Les suppressions sont définitives. Les services, tâches, démarrage et réglages sont sauvegardés.' -ForegroundColor DarkGray
 $ok = Read-Host '  Tape OUI pour lancer'
-if ($ok -ne 'OUI') { Write-Host '  Annulé. Rien n''a été modifié.'; Remove-Item $Bk -Recurse -Force -ErrorAction SilentlyContinue; Read-Host '  Entrée pour fermer'; exit }
+if ($ok -ne 'OUI') { Write-Host '  Annulé. Rien n''a été modifié.'; Remove-Dir $Bk; Read-Host '  Entrée pour fermer'; exit 3 }
 
 $delCache = $items | Where-Object { $_.cat -eq 'cache' -and $_.choice -eq 'delete' }
 if ($delCache) {
@@ -438,7 +549,11 @@ foreach ($it in (Pick 'appx' 'uninstall'))    { Remove-Appx $it }
 # 2. Suppressions de fichiers
 foreach ($it in (Pick 'clear', 'known' 'delete'))           {
     foreach ($p in $it.paths) {
-        if ($it.kind -eq 'clear' -and $it.cat -eq 'clean' -and (Split-Path $p -Leaf) -eq 'Temp') { Clear-Old $p (Get-Date).AddHours(-24); L "OK  vidé (sauf les fichiers de moins de 24 h) : $p" }
+        if ($it.kind -eq 'clear' -and (Test-Path -LiteralPath $p -PathType Container)) {
+            # Dossiers Temp : garde les fichiers de moins de 24 heures (installation ou programme en cours)
+            $limit = (Get-Date).AddDays(1); if ((Split-Path $p -Leaf) -eq 'Temp') { $limit = (Get-Date).AddHours(-24) }
+            Clear-Safe $p $limit
+        }
         else { Clear-Contents $p }
     }
 }

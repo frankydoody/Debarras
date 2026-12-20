@@ -65,42 +65,108 @@
   .cd { color:#fca5a5; } .cm { color:#93c5fd; } .cs { color:#fcd34d; }
   footer button { margin-left:auto; background:#14b8a6; color:#04201c; border:0; border-radius:8px; padding:11px 18px; font:inherit; font-weight:700; cursor:pointer; }
   footer button:hover { background:#2dd4bf; }
-  #after { display:none; background:#ecfdf5; border:1px solid #a7f3d0; border-radius:12px; padding:16px 18px; margin:16px 0; }
   code { background:#0b1f1d; color:#d1fae5; padding:8px 10px; border-radius:6px; display:block; margin:8px 0; user-select:all; word-break:break-all; }
   .empty { padding:14px 16px; color:var(--mut); }
   a.gh { color:#5eead4; }
   @media (max-width: 900px) { .wrap { grid-template-columns:1fr; } nav { display:none; } .row { grid-template-columns:1fr 70px; } .row select { grid-column:1 / -1; } }
+  /* --- Vue simple --- */
+  .hide-v { display:none !important; }
+  .views { display:flex; background:#12332f; border-radius:9px; padding:3px; }
+  .views button { border:0; background:none; color:#cfe8e3; font:inherit; font-weight:600; padding:7px 14px; border-radius:7px; cursor:pointer; }
+  .views button[aria-pressed=true] { background:#5eead4; color:#04201c; }
+  button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #2563eb; outline-offset:2px; }
+  #home { max-width:1080px; margin:auto; padding:22px 28px; font-size:15.5px; }
+  #home h2, .dlg h2 { font-size:19px; margin:0 0 4px; }
+  #home p.sub { margin:0 0 14px; color:#55606c; }
+  .hero { margin:4px 0 20px; }
+  .hero .n { font-size:50px; font-weight:700; letter-spacing:-1px; line-height:1.1; }
+  .hero .l { font-size:17px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:0 0 20px; }
+  .dk { margin:12px 0 16px; }
+  .dk .h { display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:5px; }
+  .seg { display:flex; gap:2px; height:20px; }
+  .seg i { display:block; min-width:0; border-radius:4px; }
+  .seg .u { background:#7c8794; } .seg .g { background:var(--acc); } .seg .f { background:#dfe3e8; }
+  .legend { display:flex; gap:18px; flex-wrap:wrap; font-size:13.5px; color:#55606c; }
+  .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 10px; }
+  .chips button { border:1px solid var(--line); background:#fff; border-radius:99px; padding:5px 13px; font:inherit; font-size:14px; cursor:pointer; }
+  .chips button[aria-pressed=true] { background:#0b1f1d; color:#fff; border-color:#0b1f1d; }
+  .hb { display:grid; grid-template-columns:250px 1fr 108px; gap:12px; align-items:center; width:100%; border:0; background:none; font:inherit; color:inherit; text-align:left; padding:7px 8px; border-radius:8px; cursor:pointer; }
+  .hb:hover { background:#f1f5f5; }
+  .hb .tr { display:flex; align-items:center; gap:8px; }
+  .hb .tr i { display:block; height:18px; min-width:2px; background:var(--acc); border-radius:0 4px 4px 0; }
+  .hb .tr b { font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .pill { font-size:12.5px; white-space:nowrap; border-radius:99px; padding:2px 9px; border:1px solid var(--line); background:#fff; text-align:center; }
+  .pill.ok { border-color:#86efac; background:#f0fdf4; color:#166534; } .pill.see { border-color:#fcd34d; background:#fffbeb; color:#78350f; } .pill.adv { border-color:#fca5a5; background:#fef2f2; color:#991b1b; }
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:14px; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; gap:8px; }
+  .card.on { border-color:var(--acc); box-shadow:inset 0 0 0 1px var(--acc); }
+  .card .h { display:flex; align-items:flex-start; gap:10px; justify-content:space-between; }
+  .card h3 { margin:0; font-size:17px; } .card p { margin:0; color:#55606c; font-size:14.5px; }
+  .card .st { font-weight:600; margin-top:auto; padding-top:4px; }
+  .card .more, .back { border:1px solid var(--line); background:#fff; border-radius:8px; padding:8px 13px; font:inherit; font-weight:600; cursor:pointer; align-self:flex-start; }
+  .card .more:hover, .back:hover { background:#f1f5f5; }
+  .sw { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:14px; white-space:nowrap; }
+  .sw input { appearance:none; width:44px; height:25px; border-radius:99px; background:#aab2bb; position:relative; margin:0; cursor:pointer; }
+  .sw input::after { content:''; position:absolute; width:19px; height:19px; border-radius:50%; background:#fff; top:3px; left:3px; transition:left .12s; }
+  .sw input:checked { background:var(--acc); } .sw input:checked::after { left:22px; }
+  #detailHead { margin-top:18px; } #detailHead h2 { margin:12px 0 2px; font-size:21px; } #detailHead p { margin:0; color:#55606c; font-size:15px; }
+  body[data-view=detail] .wrap { grid-template-columns:1fr; max-width:1080px; }
+  .q { display:flex; gap:16px; align-items:center; justify-content:space-between; padding:13px 0; border-top:1px solid var(--line); flex-wrap:wrap; font-size:15px; }
+  .q:first-of-type { border-top:0; } .q div:first-child { flex:1; min-width:260px; } .q small { display:block; color:#55606c; font-size:13.5px; }
+  .yn { display:flex; gap:6px; } .yn button { border:1px solid #c4cad1; background:#fff; border-radius:8px; padding:7px 15px; font:inherit; cursor:pointer; }
+  .yn button[aria-pressed=true] { background:#0b1f1d; color:#fff; border-color:#0b1f1d; }
+  #tip { position:fixed; z-index:20; pointer-events:none; background:#0b1f1d; color:#fff; font-size:13px; padding:7px 10px; border-radius:7px; max-width:300px; display:none; }
+  .dlg { border:0; border-radius:16px; padding:22px 26px; width:min(660px,94vw); max-height:88vh; overflow:auto; font-size:15px; color:var(--ink); }
+  .dlg::backdrop { background:rgba(11,31,29,.6); }
+  .dlg ul { margin:6px 0 12px; padding-left:20px; } .dlg li { margin:3px 0; word-break:break-word; }
+  .dlg .danger { background:var(--delbg); border:1px solid #fecaca; border-radius:10px; padding:11px 14px; margin:12px 0; }
+  .dlg .act { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; margin-top:16px; }
+  .dlg .act button { font:inherit; font-weight:600; border-radius:9px; padding:10px 17px; cursor:pointer; border:1px solid #c4cad1; background:#fff; }
+  .dlg .act .go { background:var(--acc); color:#fff; border-color:var(--acc); } .dlg .act .go:disabled { opacity:.45; cursor:not-allowed; }
+  .tip { display:block; color:#166534; font-size:12.5px; }
+  @media (max-width: 700px) { .hb { grid-template-columns:1fr auto; } .hb .tr { grid-column:1 / -1; grid-row:2; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior:auto; } .sw input::after { transition:none; } }
 </style>
 </head>
-<body>
+<body data-view="home">
 <div class="top"><div class="in">
   <div><div class="logo">Deb<span>arras</span></div><div class="tag">Le grand ménage de Windows : tu choisis, il range.</div></div>
   <div class="meta" id="meta"></div>
+  <div class="views" role="group" aria-label="Affichage"><button id="vSimple" aria-pressed="true">Simple</button><button id="vExpert" aria-pressed="false">Avancé</button></div>
 </div></div>
 
-<div class="wrap">
+<div id="home">
+  <div class="hero"><div class="n" id="heroN"></div><div class="l" id="heroL"></div></div>
+  <div class="panel"><h2>Tes disques après le nettoyage</h2><p class="sub">Le graphique change selon tes choix.</p>
+    <div class="legend"><span><i style="background:#7c8794"></i>Occupé</span><span><i style="background:var(--acc)"></i>Libéré par tes choix</span><span><i style="background:#dfe3e8"></i>Libre</span></div>
+    <div id="dkChart"></div></div>
+  <h2>Que veux-tu faire ?</h2><p class="sub">Les choix sans risque sont déjà activés. Tu peux tout laisser comme ça et lancer le nettoyage.</p>
+  <div class="cards" id="cards"></div>
+  <div class="panel"><h2>Ce qui prend de la place</h2><p class="sub">Clique sur une ligne pour voir les fichiers et choisir. Un même fichier peut compter dans plusieurs lignes.</p>
+    <div class="chips" id="chips" role="group" aria-label="Disque"></div><div id="catChart"></div></div>
+</div>
+<div id="tip" role="status"></div>
+
+<div class="wrap" id="work">
   <nav id="nav"></nav>
   <main>
+    <div id="detailHead"><button class="back" id="back">← Retour</button><h2 id="dTitle"></h2><p id="dDesc"></p></div>
+    <div class="panel" id="questions" style="margin-top:14px"></div>
     <div class="disks" id="disks"></div>
-    <div class="controls">
-      <div class="r">
+    <div class="controls" id="controls">
+      <div class="r" id="destLine">
         <label for="drive">Destination des déplacements :</label>
         <select id="drive"></select>
         <input type="text" id="destRoot" spellcheck="false">
       </div>
-      <small>Chaque élément réglé sur « Déplacer » va dans ce dossier en gardant son arborescence. Tu peux changer le chemin élément par élément.</small>
+      <small id="destHelp">Chaque élément réglé sur « Déplacer » va dans ce dossier en gardant son arborescence. Tu peux changer le chemin élément par élément.</small>
       <div class="r">
         <input type="search" id="filter" placeholder="Filtrer la liste (nom, chemin, éditeur…)">
         <label class="chk"><input type="checkbox" id="onlyChosen"> Afficher seulement les éléments choisis</label>
         <label class="chk"><input type="checkbox" id="restorePoint" checked> Créer un point de restauration avant</label>
       </div>
-    </div>
-    <div id="after">
-      <b>Script généré : Debarras-Appliquer.ps1</b> (dans ton dossier de téléchargements).<br>
-      Ouvre PowerShell et lance :
-      <code>powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Debarras-Appliquer.ps1"</code>
-      Il demandera les droits administrateur, affichera tout ce qui va être fait et attendra que tu tapes <b>OUI</b>.
-      Journal, sauvegardes et script de restauration : <b>C:\ProgramData\Debarras</b>.
     </div>
     <div id="sections"></div>
   </main>
@@ -111,8 +177,25 @@
   <div class="s cm">Déplacer : <b id="fMov">0</b></div>
   <div class="s cs">Changements système : <b id="fSys">0</b></div>
   <div class="s"><b id="fN">0</b> éléments</div>
-  <button id="gen">Générer le script</button>
+  <button id="gen">Lancer le nettoyage</button>
 </footer>
+
+<dialog class="dlg" id="review" aria-labelledby="rvT">
+  <h2 id="rvT" tabindex="-1" style="outline:none">Voici ce qui va être fait</h2>
+  <div id="rvBody"></div>
+  <div class="act"><button id="rvScript" title="Pour lancer le nettoyage plus tard ou le relire">Enregistrer un script</button><button id="rvNo">Modifier mes choix</button><button class="go" id="rvGo">C'est bon, continuer</button></div>
+</dialog>
+<dialog class="dlg" id="after" aria-labelledby="afT">
+  <div id="afGo"><h2 id="afT">Regarde la fenêtre Debarras</h2>
+    <p>Tes choix sont enregistrés. Une fenêtre s'ouvre dans quelques secondes (regarde aussi dans la barre des tâches). Elle affiche le résumé : tape <b>OUI</b> puis Entrée pour commencer.</p>
+    <p><b>Rien ne s'ouvre ?</b> Si ton navigateur demande où enregistrer <b>Debarras-choix.json</b>, choisis ton dossier Téléchargements. Si tu as fermé la fenêtre de l'analyse, relance Debarras, ou utilise « Enregistrer un script ».</p></div>
+  <div id="afScript"><h2>Script enregistré : Debarras-Appliquer.ps1</h2>
+    <p>Il est dans ton dossier de téléchargements. Fais un clic droit dessus, puis « Exécuter avec PowerShell ». Si ça ne marche pas, ouvre PowerShell et colle :</p>
+    <code>powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\Downloads\Debarras-Appliquer.ps1"</code>
+    <p>Accepte la demande de Windows, puis tape <b>OUI</b>.</p></div>
+  <p>Journal, sauvegardes et script de restauration : <b>ProgramData\Debarras</b>, sur le disque Windows.</p>
+  <div class="act"><button class="go" id="afOk">Compris</button></div>
+</dialog>
 
 <script type="text/plain" id="engine">__ENGINE__</script>
 
@@ -120,7 +203,7 @@
 const DATA = /*__DATA__*/null;
 const GROUPS = [
   { title:'Fichiers', secs:[
-    {cat:'clean',      title:'Temporaires et restes de Windows', desc:'Sans risque à supprimer.'},
+    {cat:'clean',      title:'Temporaires et restes de Windows', desc:'Les éléments conseillés sont sans risque.'},
     {cat:'cache',      title:'Caches', desc:'Navigateurs, outils de développement, jeux. Tout se reconstruit. Le script demandera de fermer les navigateurs.'},
     {cat:'known',      title:'Dossiers personnels', desc:'Déplacer : tout le dossier va sur la destination et Windows l\'utilisera là. Vider : supprime tout son contenu.'},
     {cat:'content',    title:'Contenu des dossiers personnels (> 100 Mo)', desc:'Fichiers et sous-dossiers de Téléchargements, Bureau, Vidéos… à trier un par un.'},
@@ -143,11 +226,11 @@ const GROUPS = [
     {cat:'task',     title:'Tâches planifiées des programmes installés', desc:'Mises à jour automatiques, collecte de données, lanceurs… Supprimer sauvegarde la tâche en XML.'}
   ]}
 ];
-const LBL = { skip:'Ignorer', delete:'Supprimer', move:'Déplacer', manual:'Démarrage manuel', disable:'Désactiver', uninstall:'Désinstaller', apply:'Appliquer' };
+const LBL = { skip:'Ne rien changer', delete:'Supprimer', move:'Déplacer', manual:'Démarrage manuel', disable:'Désactiver', uninstall:'Désinstaller', apply:'Appliquer' };
 const SPACE_FREE = new Set(['delete','uninstall']);
 const byId = {}; const rows = []; const secs = [];
 
-function fmt(b){ if(!b) return ''; if(b>=1073741824) return (b/1073741824).toFixed(1)+' Go'; if(b>=1048576) return Math.round(b/1048576)+' Mo'; return Math.max(1,Math.round(b/1024))+' Ko'; }
+function fmt(b){ if(!b) return ''; if(b>=1099511627776) return (b/1099511627776).toFixed(2).replace('.',',')+' To'; if(b>=1073741824) return (b/1073741824).toFixed(1).replace('.',',')+' Go'; if(b>=1048576) return Math.round(b/1048576)+' Mo'; return Math.max(1,Math.round(b/1024))+' Ko'; }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function root(){ let r = document.getElementById('destRoot').value.trim(); if (r && !r.endsWith('\\')) r += '\\'; return r; }
 function defDest(it){ return it.rel ? root() + it.rel : ''; }
@@ -186,7 +269,7 @@ function render(){
       const acts = [...new Set(its.flatMap(i=>i.allowed))];
       const sec = document.createElement('section'); sec.id = 's-'+s.cat;
       sec.innerHTML = `<div class="sh"><h2>${esc(s.title)}</h2><span class="tot"></span>
-        ${acts.map(a=>`<button data-a="${a}">Tout : ${esc(LBL[a])}</button>`).join('')}<button data-a="skip">Tout ignorer</button><button data-a="def">Par défaut</button></div>
+        ${acts.map(a=>`<button data-a="${a}">Tout : ${esc(LBL[a])}</button>`).join('')}${its.some(i=>i.rec)?'<button data-a="rec">Choisir les conseillés</button>':''}<button data-a="skip">Ne rien changer</button><button data-a="def">Par défaut</button></div>
         ${s.desc?`<p class="desc">${esc(s.desc)}</p>`:''}${s.warn?`<div class="warnbox">${esc(s.warn)}</div>`:''}<div class="list"></div>`;
       const list = sec.querySelector('.list');
       for (const it of its) {
@@ -196,9 +279,9 @@ function render(){
         if (it.info) sub.push(esc(it.info));
         const row = document.createElement('div'); row.className='row'; row.dataset.id = it.id;
         row._text = (it.label+' '+(it.paths||[]).join(' ')+' '+(it.info||'')+' '+(it.name||'')).toLowerCase();
-        row.innerHTML = `<div class="t"><b>${esc(it.label)}</b>${it.rec?'<span class="rec">conseillé</span>':''}<small>${sub.join('<br>')}</small>${it.note?`<em>${esc(it.note)}</em>`:''}</div>
+        row.innerHTML = `<div class="t"><b>${esc(it.label)}</b>${it.rec?'<span class="rec">conseillé</span>':''}<small>${sub.join('<br>')}</small>${it.note?`<em>${esc(it.note)}</em>`:''}${startHint(it)}</div>
           <div class="sz">${fmt(it.size)}</div>
-          <select>${['skip',...it.allowed].map(a=>`<option value="${a}">${esc(optLabel(it,a))}</option>`).join('')}</select>
+          <select aria-label="Action pour ${esc(it.label)}">${['skip',...it.allowed].map(a=>`<option value="${a}">${esc(optLabel(it,a))}</option>`).join('')}</select>
           <div class="dst">vers <input spellcheck="false"></div>`;
         const sel = row.querySelector('select'), inp = row.querySelector('.dst input');
         sel.value = it.def || 'skip';
@@ -206,36 +289,37 @@ function render(){
         inp.oninput = () => { inp.dataset.auto = inp.value.trim() ? '0' : '1'; };
         inp.onblur = () => { if (!inp.value.trim()) { inp.value = defDest(it); inp.dataset.auto='1'; } };
         sel.onchange = () => { paint(row); update(); };
-        paint(row); list.appendChild(row); rows.push(row);
+        paint(row); list.appendChild(row); rows.push(row); rowOf[it.id] = row;
       }
       sec.querySelectorAll('.sh button').forEach(b=>b.onclick=()=>{
         list.querySelectorAll('.row:not(.hide)').forEach(r=>{ const it = byId[r.dataset.id], s = r.querySelector('select');
-          const a = b.dataset.a; s.value = a==='def' ? (it.def||'skip') : (a==='skip'||it.allowed.includes(a)) ? a : s.value; paint(r); });
+          const a = b.dataset.a; s.value = a==='def' ? (it.def||'skip') : a==='rec' ? (it.rec ? recAct(it) : s.value) : (a==='skip'||it.allowed.includes(a)) ? a : s.value; paint(r); });
         update();
       });
       sec._tot = sec.querySelector('.tot'); sec._list = list;
       const link = document.createElement('a'); link.href = '#s-'+s.cat; link.innerHTML = `<span>${esc(s.title)}</span><b></b>`;
-      sec._nav = link.querySelector('b'); nav.appendChild(link);
+      sec._cat = s.cat; sec._nav = link.querySelector('b'); nav.appendChild(link);
       host.appendChild(sec); secs.push(sec);
     }
   }
   nav.insertAdjacentHTML('beforeend', '<h4>Projet</h4><a href="https://github.com/frankydoody/debarras" target="_blank" rel="noopener"><span>Debarras sur GitHub</span></a>');
-  update();
+  buildHome(); update(); setView('home');
 }
 
-function paint(row){ const v = row.querySelector('select').value; row.className = 'row' + (v==='skip'?'':' a-'+v) + (row.classList.contains('hide')?' hide':''); }
+function paint(row){ const hid = row.classList.contains('hide'), v = row.querySelector('select').value; row.className = 'row' + (v==='skip'?'':' a-'+v) + (hid?' hide':''); }
 function refreshDests(){ for (const r of rows) { const inp = r.querySelector('.dst input'); if (inp.dataset.auto==='1') inp.value = defDest(byId[r.dataset.id]); } }
 function applyFilter(){
   const q = document.getElementById('filter').value.trim().toLowerCase(), only = document.getElementById('onlyChosen').checked;
-  for (const r of rows) { const hide = (q && !r._text.includes(q)) || (only && r.querySelector('select').value==='skip'); r.classList.toggle('hide', hide); }
-  for (const s of secs) s.style.display = s._list.querySelector('.row:not(.hide)') ? '' : 'none';
+  for (const r of rows) { const hide = (q && !r._text.includes(q)) || (only && r.querySelector('select').value==='skip') || (shown && !simpleOk(byId[r.dataset.id])); r.classList.toggle('hide', hide); }
+  for (const s of secs) s.style.display = (!shown || shown.includes(s._cat)) && s._list.querySelector('.row:not(.hide)') ? '' : 'none';
 }
 function choices(){
   return rows.map(r=>({ it:byId[r.dataset.id], choice:r.querySelector('select').value, dest:r.querySelector('.dst input').value.trim() })).filter(c=>c.choice!=='skip');
 }
 function update(){
-  let d=0, mv=0, sy=0; const ch = choices();
-  for (const c of ch) { if (c.choice==='move') mv += c.it.size||0; else if (SPACE_FREE.has(c.choice)) d += c.it.size||0; if (['svc','startup','task','sys','appx','program'].includes(c.it.kind)) sy++; }
+  let sy=0; const ch = choices();
+  const d = dsize(ch.filter(c=>SPACE_FREE.has(c.choice)).map(c=>c.it)), mv = dsize(ch.filter(c=>c.choice==='move').map(c=>c.it));
+  for (const c of ch) if (['svc','startup','task','sys','appx','program'].includes(c.it.kind)) sy++;
   document.getElementById('fDel').textContent = fmt(d)||'0';
   document.getElementById('fMov').textContent = fmt(mv)||'0';
   document.getElementById('fSys').textContent = sy;
@@ -247,33 +331,216 @@ function update(){
     sec._nav.textContent = n ? `${n}/${total}` : total; sec._nav.className = n ? 'on' : '';
   }
   if (document.getElementById('onlyChosen').checked) applyFilter();
+  paintHome(ch, d);
 }
 
-document.getElementById('gen').onclick = () => {
+// ------------------------------------------------------------------ vue simple
+const $ = id => document.getElementById(id);
+const rowOf = {};
+// En affichage simple : pas d'élément sans action possible ni de réglage délicat
+const DELICATE = new Set(['noupdate','dismreset','eventlogs','prefetch','restorepoints','compactos']);
+const simpleOk = it => it.allowed.length>0 && !(it.kind==='sys' && DELICATE.has(it.name)) && !(it.kind==='startup' && !it.allowed.includes('disable'));
+let shown = null, chartDrive = '';
+const choiceOf = it => rowOf[it.id].querySelector('select').value;
+function setChoice(it, a){ const r = rowOf[it.id]; r.querySelector('select').value = a==='skip'||it.allowed.includes(a) ? a : 'skip'; paint(r); }
+function recAct(it){ if (it.def && it.def!=='skip') return it.def; return ['delete','disable','uninstall','apply'].find(a=>it.allowed.includes(a) && (a!=='delete' || !it.allowed.includes('disable'))) || 'skip'; }
+// Somme sans compter deux fois un fichier dont le dossier est aussi dans la liste
+function dsize(its){
+  const seen = new Set(); let n = 0;
+  for (const it of [...its].sort((a,b)=>((a.paths||[])[0]||'').length-((b.paths||[])[0]||'').length)) {
+    let p = ((it.paths||[])[0]||'').toUpperCase();
+    if (!p || it.kind==='startup') { n += it.size||0; continue; }
+    let q = p, dup = seen.has(p); while (!dup && q.lastIndexOf('\\')>2) { q = q.slice(0, q.lastIndexOf('\\')); dup = seen.has(q); }
+    if (!dup) { seen.add(p); n += it.size||0; }
+  }
+  return n;
+}
+function driveOf(it){ const p = (it.paths||[])[0]||''; return it.kind==='program' ? DATA.meta.sysDrive.toUpperCase() : p.slice(0,2).toUpperCase(); }
+function startHint(it){
+  if (it.kind!=='startup') return '';
+  const t = (it.label+' '+(it.info||'')).toLowerCase();
+  const h = /defender|avast|avg|norton|mcafee|bitdefender|kaspersky|malwarebytes|eset|antivirus/.test(t) ? 'À garder : protège ton PC.'
+    : /realtek|rthd|rtkaud|nahimic|synaptics|elan|touchpad|waves|audio/.test(t) ? 'À garder : probablement un pilote (son, pavé tactile).'
+    : /onedrive|dropbox|googledrive|google drive|drivefs|icloud|nextcloud|megasync/.test(t) ? 'Synchronise tes fichiers : à garder si tu t\'en sers.'
+    : /steam|epic|discord|spotify|teams|skype|zoom|slack|adobe|opera|brave|msedge|chrome|itunes|battle\.net|ea desktop|eadesktop|ubisoft|gog|update/.test(t) ? 'Rarement utile au démarrage : tu peux l\'ouvrir toi-même quand tu en as besoin.' : '';
+  return h ? `<span class="tip">${esc(h)}</span>` : '';
+}
+const inCat = (...c) => DATA.items.filter(i=>c.includes(i.cat));
+const sysOpt = (...n) => DATA.items.filter(i=>i.cat==='sys' && n.includes(i.name));
+const CARDS = [
+  { id:'safe', title:'Nettoyage sans risque', desc:'Fichiers temporaires, caches des navigateurs et des logiciels, corbeilles. Tes mots de passe, favoris et documents ne sont pas touchés.', cats:['clean','cache'], auto:()=>[...inCat('clean','cache').filter(i=>i.rec), ...sysOpt('dns')] },
+  { id:'deep', title:'Nettoyage en profondeur', desc:'Lance les outils de Windows pour retirer les restes de mises à jour. Peut prendre 30 minutes ou plus ; laisse le PC allumé.', cats:['sys'], expert:true, auto:()=>sysOpt('cleanmgr','dism') },
+  { id:'svc', title:'Services non nécessaires', desc:'Arrête ce que presque personne n\'utilise et la collecte de données de Microsoft. Réponds à quelques questions pour aller plus loin. Réversible.', cats:[], ask:true, auto:()=>[...inCat('svc-rec','task-tel').filter(i=>i.rec)] },
+  { id:'start', title:'Démarrage plus rapide', desc:'Ces programmes s\'ouvrent à chaque allumage du PC. Désactive ceux dont tu n\'as pas besoin tout de suite ; ils restent installés.', cats:['startup'], count:'programme(s) au démarrage' },
+  { id:'files', title:'Gros fichiers et doublons', desc:'Téléchargements oubliés, vieux installateurs, copies en double. À toi de choisir : un fichier supprimé ne revient pas.', cats:['installers','dups','content','bigfile'], count:'fichier(s) à regarder' },
+  { id:'apps', title:'Programmes et applications', desc:'Désinstalle ce que tu n\'utilises plus.', cats:['appx','program'], count:'programme(s) installé(s)' }
+];
+const QUESTIONS = [
+  { q:'As-tu une imprimante, ou crées-tu des PDF avec « Imprimer » ?', svc:['Spooler'], hint:h=>h.printers&&h.printers.length ? 'Imprimante trouvée : '+h.printers.slice(0,3).join(', ') : 'Aucune imprimante trouvée.' },
+  { q:'Utilises-tu des appareils Bluetooth ?', svc:['bthserv'], hint:h=>(h.bluetooth ? 'Ce PC a le Bluetooth. ' : 'Aucun Bluetooth trouvé. ')+'Si ta souris ou ton clavier est en Bluetooth, réponds Oui : sinon ils ne marcheront plus.' },
+  { q:'Ouvres-tu Windows avec ton empreinte ou ton visage ?', svc:['WbioSrvc'], hint:h=>h.biometric ? 'Un lecteur a été trouvé sur ce PC.' : 'Aucun lecteur trouvé.' },
+  { q:'Joues-tu avec le compte Xbox, le Game Pass ou une manette Xbox ?', svc:['XblAuthManager','XblGameSave','XboxNetApiSvc','XboxGipSvc'] },
+  { q:'Te connectes-tu à ce PC à distance ?', svc:['TermService'], hint:()=>'Bureau à distance de Windows. TeamViewer et AnyDesk ne sont pas touchés.' },
+  { q:'Utilises-tu la position du PC (météo, « Localiser mon appareil ») ?', svc:['lfsvc'] },
+  { q:'Partages-tu la connexion Internet de ce PC en Wi-Fi ?', svc:['icssvc'] },
+  { q:'Utilises-tu le contrôle parental de Microsoft ?', svc:['WpcMonSvc'] }
+];
+const CHART = [['clean','ok'],['cache','ok'],['installers','see'],['dups','see'],['content','see'],['bigfile','see'],['folder','adv'],['app','adv'],['drives','adv']];
+const PILL = { ok:'✓ Sans risque', see:'? À vérifier', adv:'! Avancé' };
+const secTitle = c => GROUPS.flatMap(g=>g.secs).find(s=>s.cat===c).title;
+
+function setView(v, card){
+  document.body.dataset.view = v;
+  $('home').classList.toggle('hide-v', v!=='home'); $('work').classList.toggle('hide-v', v==='home');
+  for (const id of ['nav','disks']) $(id).classList.toggle('hide-v', v!=='expert');
+  $('detailHead').classList.toggle('hide-v', v!=='detail');
+  $('questions').classList.toggle('hide-v', !(card && card.ask));
+  shown = v==='detail' ? card.cats : null;
+  const canMove = !shown || inCat(...shown).some(i=>i.allowed.includes('move'));
+  $('destLine').classList.toggle('hide-v', !canMove); $('destHelp').classList.toggle('hide-v', !canMove);
+  $('controls').classList.toggle('hide-v', !!(shown && !shown.length));
+  if (card) { $('dTitle').textContent = card.title; $('dDesc').textContent = card.desc; }
+  $('vSimple').setAttribute('aria-pressed', v!=='expert'); $('vExpert').setAttribute('aria-pressed', v==='expert');
+  $('filter').value = ''; $('onlyChosen').checked = false; applyFilter(); scrollTo({ top:0, behavior:'instant' });
+}
+function buildHome(){
+  $('vSimple').onclick = $('back').onclick = () => setView('home'); $('vExpert').onclick = () => setView('expert');
+  for (const c of CARDS) {
+    const its = c.cats.length ? inCat(...c.cats).filter(i=>simpleOk(i) && !(c.expert && i.name==='dns')) : [], auto = c.auto ? c.auto() : [];
+    if (!its.length && !auto.length && !c.ask) continue;
+    const el = document.createElement('div'); el.className = 'card'; c._el = el; c._auto = auto; c._its = [...new Set([...its, ...auto])];
+    el.innerHTML = `<div class="h"><h3>${esc(c.title)}</h3>${auto.length?`<label class="sw"><input type="checkbox" role="switch" aria-label="${esc(c.title)}"></label>`:''}</div><p>${esc(c.desc)}</p><div class="st"></div><button class="more">${c.ask?'Répondre aux questions':auto.length?'Voir le détail':'Voir et choisir'}</button>`;
+    if (auto.length) el.querySelector('input').onchange = e => { auto.forEach(i=>setChoice(i, e.target.checked ? recAct(i) : 'skip')); update(); };
+    el.querySelector('.more').onclick = () => setView('detail', c);
+    $('cards').appendChild(el);
+  }
+  const svc = CARDS.find(c=>c.ask), h = DATA.meta.hints || {}, box = $('questions');
+  const names = (svc._auto||[]).map(i=>i.label);
+  box.innerHTML = '<h2>Qu\'utilises-tu sur ce PC ?</h2><p>Dans le doute, réponds « Oui » : rien ne change. « Non » désactive le service ; le script de restauration permet de revenir en arrière.</p>';
+  svc._its = [...svc._its];
+  for (const q of QUESTIONS) {
+    const its = DATA.items.filter(i=>i.kind==='svc' && q.svc.includes(i.name)); if (!its.length) continue;
+    svc._its.push(...its);
+    const d = document.createElement('div'); d.className = 'q'; const t = q.hint ? q.hint(h) : '';
+    d.innerHTML = `<div>${esc(q.q)}${t&&DATA.meta.hints?`<small>${esc(t)}</small>`:''}</div><div class="yn"><button>Oui</button><button>Non</button></div>`;
+    const [y,n] = d.querySelectorAll('button');
+    y.onclick = () => { its.forEach(i=>setChoice(i,'skip')); update(); }; n.onclick = () => { its.forEach(i=>setChoice(i,'disable')); update(); };
+    q._paint = () => { const off = its.every(i=>choiceOf(i)!=='skip'); y.setAttribute('aria-pressed', !off); n.setAttribute('aria-pressed', off); };
+    box.appendChild(d);
+  }
+  const tel = sysOpt('telemetry')[0];
+  if (tel) {
+    svc._its.push(tel);
+    const d = document.createElement('div'); d.className = 'q';
+    d.innerHTML = '<div>Acceptes-tu d\'envoyer des données d\'utilisation à Microsoft ?<small>« Non » règle Windows pour en envoyer le moins possible.</small></div><div class="yn"><button>Oui</button><button>Non</button></div>';
+    const [y,n] = d.querySelectorAll('button'); y.onclick = () => { setChoice(tel,'skip'); update(); }; n.onclick = () => { setChoice(tel,'apply'); update(); };
+    QUESTIONS.push({ _paint:()=>{ const off = choiceOf(tel)!=='skip'; y.setAttribute('aria-pressed', !off); n.setAttribute('aria-pressed', off); } });
+    box.appendChild(d);
+  }
+  if (names.length) box.insertAdjacentHTML('beforeend', `<details style="margin-top:12px"><summary>Ce que l'interrupteur « Services non nécessaires » désactive (${names.length})</summary><ul>${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></details>`);
+  box.insertAdjacentHTML('beforeend', '<p style="margin:12px 0 0">La liste complète des services est dans l\'affichage « Avancé ». Les services vitaux n\'y sont jamais proposés.</p>');
+  chartDrive = DATA.meta.sysDrive.toUpperCase();
+  for (const d of DATA.meta.disks) {
+    if (!CHART.some(([c])=>inCat(c).some(i=>driveOf(i)===d.name.toUpperCase()))) continue;
+    const b = document.createElement('button'); b.textContent = d.name+' '+(d.label||'')+(d.name.toUpperCase()===chartDrive?' (Windows)':''); b.dataset.d = d.name.toUpperCase();
+    b.onclick = () => { chartDrive = b.dataset.d; paintCats(); }; $('chips').appendChild(b);
+  }
+  paintCats();
+  const tip = $('tip');
+  const show = (e,x,y) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (!t) { tip.style.display='none'; return; } tip.textContent = t.dataset.tip; tip.style.display='block';
+    tip.style.left = Math.max(8, Math.min(x+12, innerWidth-tip.offsetWidth-8))+'px'; tip.style.top = (y+tip.offsetHeight+24>innerHeight ? y-tip.offsetHeight-10 : y+16)+'px'; };
+  document.addEventListener('mousemove', e=>show(e,e.clientX,e.clientY));
+  document.addEventListener('focusin', e=>{ const b = e.target.getBoundingClientRect(); show(e,b.left,b.bottom); });
+}
+function paintCats(){
+  document.querySelectorAll('#chips button').forEach(b=>b.setAttribute('aria-pressed', b.dataset.d===chartDrive));
+  const data = CHART.map(([c,r])=>{ const its = inCat(c).filter(i=>driveOf(i)===chartDrive && i.allowed.length); return { c, r:c==='clean' && its.some(i=>!i.rec) ? 'see' : r, n:its.length, s:dsize(its) }; }).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  const max = Math.max(1, ...data.map(x=>x.s)); $('catChart').innerHTML = data.length ? '' : '<p class="sub">Rien de volumineux sur ce disque.</p>';
+  for (const x of data) {
+    const b = document.createElement('button'); b.className = 'hb'; b.dataset.tip = `${secTitle(x.c)} : ${fmt(x.s)}, ${x.n} élément(s)`;
+    b.innerHTML = `<span>${esc(secTitle(x.c))}</span><span class="tr"><i style="width:${(x.s/max*78).toFixed(1)}%"></i><b>${fmt(x.s)}</b></span><span class="pill ${x.r}">${PILL[x.r]}</span>`;
+    b.onclick = () => setView('detail', { title:secTitle(x.c), desc:x.r==='adv' ? 'Ces dossiers servent peut-être à tes programmes. Ne change que ce que tu reconnais.' : x.r==='see' ? 'Regarde bien avant de supprimer : un fichier supprimé ne revient pas.' : 'Tout se recrée tout seul au besoin.', cats:[x.c] });
+    $('catChart').appendChild(b);
+  }
+}
+function paintHome(ch, freed){
+  const n = $('heroN'), sysD = DATA.meta.disks.find(d=>d.name.toUpperCase()===DATA.meta.sysDrive.toUpperCase());
+  n.textContent = fmt(freed)||'0 Go';
+  const left = sysD ? sysD.free/sysD.total : 1;
+  $('heroL').textContent = 'environ à libérer avec tes choix. ' + (left<.1 ? `Ton disque Windows est presque plein : il reste ${fmt(sysD.free)}.` : sysD ? `Il reste ${fmt(sysD.free)} sur ton disque Windows.` : '');
+  const host = $('dkChart'); host.innerHTML = '';
+  for (const d of DATA.meta.disks) {
+    if (d.virtual || !d.total) continue;
+    const D = d.name.toUpperCase();
+    const out = dsize(ch.filter(c=>driveOf(c.it)===D && (SPACE_FREE.has(c.choice) || (c.choice==='move' && c.dest.slice(0,2).toUpperCase()!==D))).map(c=>c.it));
+    const inn = dsize(ch.filter(c=>c.choice==='move' && c.dest.slice(0,2).toUpperCase()===D && driveOf(c.it)!==D).map(c=>c.it));
+    const used = d.total-d.free, g = Math.min(out, used), u = Math.min(used-g+inn, d.total), f = Math.max(0, d.total-u-g), pc = v=>(v/d.total*100).toFixed(2);
+    const full = used-g+inn > d.total;
+    const t = `${d.name} occupé ${fmt(u)||'0'}, libéré ${fmt(g)||'0'}, libre ${fmt(f)||'0'}, sur ${fmt(d.total)}`;
+    host.insertAdjacentHTML('beforeend', `<div class="dk"><div class="h"><span><b>${esc(d.name)}</b> ${esc(d.label||'')}${d===sysD?' (Windows)':''}</span><span>${full?'⚠ Pas assez de place pour ces déplacements':`<b>${fmt(f+g)||'0'}</b> libres sur ${fmt(d.total)}`}</span></div>
+      <div class="seg" role="img" tabindex="0" aria-label="${esc(t)}" data-tip="${esc(t)}">${u?`<i class="u" style="width:${pc(u)}%"></i>`:''}${g?`<i class="g" style="width:max(${pc(g)}%,3px)"></i>`:''}${f?`<i class="f" style="width:${pc(f)}%"></i>`:''}</div></div>`);
+  }
+  for (const c of CARDS) {
+    if (!c._el) continue;
+    const on = [...new Set(c._its)].filter(i=>choiceOf(i)!=='skip'), s = dsize(on.filter(i=>SPACE_FREE.has(choiceOf(i))));
+    c._el.classList.toggle('on', !!on.length);
+    c._el.querySelector('.st').textContent = on.length ? `${on.length} choix${s?` · environ ${fmt(s)}`:''}` : c.count ? `${c._its.length} ${c.count}` : 'Rien de choisi';
+    const i = c._el.querySelector('input'); if (i) i.checked = c._auto.every(x=>choiceOf(x)!=='skip');
+  }
+  for (const q of QUESTIONS) if (q._paint) q._paint();
+}
+
+// ------------------------------------------------------------------ lancement
+const PERSONAL = new Set(['known','content','installers','dups','bigfile','folder','drives','app']);
+function checked(){
   const ch = choices();
-  if (!ch.length) { alert('Aucun élément n\'a d\'action choisie.'); return; }
-  const sys = DATA.meta.sysDrive.toUpperCase();
+  if (!ch.length) { alert('Aucun élément n\'a d\'action choisie.'); return null; }
   let warnedSame = false;
   for (const c of ch.filter(c=>c.choice==='move')) {
-    if (!/^[A-Za-z]:\\/.test(c.dest) && !/^\\\\[^\\]+\\[^\\]+/.test(c.dest)) { alert('Chemin de destination invalide pour « ' + c.it.label + ' » :\n' + (c.dest||'(vide)') + '\n\nChoisis une destination en haut de la page.'); return; }
+    if (!/^[A-Za-z]:\\/.test(c.dest) && !/^\\\\[^\\]+\\[^\\]+/.test(c.dest)) { alert('Chemin de destination invalide pour « ' + c.it.label + ' » :\n' + (c.dest||'(vide)') + '\n\nChoisis une destination dans l\'affichage « Avancé ».'); return null; }
     const src = (c.it.paths[0]||'').toUpperCase();
     if (!warnedSame && c.dest.substring(0,2).toUpperCase() === src.substring(0,2)) {
-      if (!confirm('« ' + c.it.label + ' » serait déplacé sur le même disque, ce qui ne libère pas de place. Continuer quand même ?')) return;
+      if (!confirm('« ' + c.it.label + ' » serait déplacé sur le même disque, ce qui ne libère pas de place. Continuer quand même ?')) return null;
       warnedSame = true;
     }
   }
   const risky = ch.filter(c=>c.it.cat==='svc-ms' && c.choice==='delete').length;
-  if (risky && !confirm(risky + ' service(s) Windows seront SUPPRIMÉS. Une sauvegarde .reg sera faite, mais certaines fonctions de Windows peuvent cesser de marcher. Continuer ?')) return;
+  if (risky && !confirm(risky + ' service(s) Windows seront SUPPRIMÉS. Une sauvegarde .reg sera faite, mais certaines fonctions de Windows peuvent cesser de marcher. Continuer ?')) return null;
+  return ch;
+}
+function save(text, name, type){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
+}
+function done(script){ $('review').close(); $('afGo').style.display = script ? 'none' : ''; $('afScript').style.display = script ? '' : 'none'; $('after').showModal(); }
+let pending = null;
+$('gen').onclick = () => {
+  const ch = pending = checked(); if (!ch) return;
+  const list = a => { const l = a.slice(0,8).map(c=>`<li>${esc(c.it.label)}${c.it.size?` (${fmt(c.it.size)})`:''}${c.choice==='move'?` → ${esc(c.dest)}`:''}</li>`).join(''); return `<ul>${l}${a.length>8?`<li>… et ${a.length-8} autres</li>`:''}</ul>`; };
+  const T = { delete:'Supprimer', move:'Déplacer', uninstall:'Désinstaller', disable:'Désactiver (réversible)', manual:'Passer en démarrage manuel (réversible)', apply:'Régler ou nettoyer Windows' };
+  let h = '';
+  for (const k of Object.keys(T)) { const g = ch.filter(c=>c.choice===k).sort((a,b)=>(b.it.size||0)-(a.it.size||0)); if (g.length) h += `<b>${T[k]} : ${g.length}</b>${list(g)}`; }
+  const mine = ch.filter(c=>c.choice==='delete' && PERSONAL.has(c.it.cat));
+  if (mine.length) h += `<div class="danger"><b>⚠ ${mine.length} élément(s) sont peut-être des fichiers à toi (${fmt(dsize(mine.map(c=>c.it)))||'0'}).</b><br>Ils seront supprimés pour toujours, sans passer par la corbeille.<br><label class="chk" style="margin-top:8px"><input type="checkbox" id="rvOk"> J'ai vérifié, je n'en ai plus besoin</label></div>`;
+  h += '<p>Ferme tes navigateurs et tes programmes avant de commencer.' + ($('restorePoint').checked ? ' Un point de restauration de Windows sera créé d\'abord.' : ' <b>Aucun point de restauration ne sera créé.</b>') + '</p>';
+  $('rvBody').innerHTML = h;
+  const lock = () => { $('rvGo').disabled = $('rvScript').disabled = !!mine.length && !$('rvOk').checked; };
+  if (mine.length) $('rvOk').onchange = lock; lock();
+  $('review').showModal(); $('review').scrollTop = 0; $('rvT').focus({ preventScroll:true });
+};
+$('rvNo').onclick = () => $('review').close(); $('afOk').onclick = () => $('after').close();
+$('rvGo').onclick = () => {
+  save(JSON.stringify({ app:'Debarras', token:DATA.meta.token, restorePoint:$('restorePoint').checked, items:pending.map(c=>({ id:c.it.id, choice:c.choice, dest:c.choice==='move'?c.dest:'' })) }), 'Debarras-choix.json', 'application/json');
+  done(false);
+};
+$('rvScript').onclick = () => {
   const payload = JSON.stringify({ version: DATA.meta.version, sysDrive: DATA.meta.sysDrive, sid: DATA.meta.sid, profile: DATA.meta.profile,
-    restorePoint: document.getElementById('restorePoint').checked,
-    items: ch.map(c=>({ id:c.it.id, cat:c.it.cat, kind:c.it.kind, label:c.it.label, paths:c.it.paths, size:c.it.size, reg:c.it.reg, name:c.it.name,
+    restorePoint: $('restorePoint').checked,
+    items: pending.map(c=>({ id:c.it.id, cat:c.it.cat, kind:c.it.kind, label:c.it.label, paths:c.it.paths, size:c.it.size, reg:c.it.reg, name:c.it.name,
                         hive:c.it.hive, extra:c.it.extra, extra2:c.it.extra2, choice:c.choice, dest: c.choice==='move' ? c.dest : '' })) });
   const b64 = btoa(unescape(encodeURIComponent(payload)));
-  const engine = document.getElementById('engine').textContent.replace('__SELECTION_B64__', ()=>b64).replace(/\r?\n/g, '\r\n');
-  const blob = new Blob(['\ufeff' + engine], {type:'application/octet-stream'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Debarras-Appliquer.ps1';
-  document.body.appendChild(a); a.click(); a.remove();
-  const after = document.getElementById('after'); after.style.display='block'; after.scrollIntoView({behavior:'smooth'});
+  save('\ufeff' + $('engine').textContent.replace('__SELECTION_B64__', ()=>b64).replace(/\r?\n/g, '\r\n'), 'Debarras-Appliquer.ps1', 'application/octet-stream');
+  done(true);
 };
 
 render();

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 (2026-12-20)
+
+- Nouvel affichage « Simple », ouvert par défaut : graphique des disques avant et après le nettoyage, étapes à activer d'un clic, graphique de ce qui prend de la place. La liste complète reste dans « Avancé ».
+- Services non nécessaires : des questions en langage courant (imprimante, Bluetooth, Xbox, accès à distance…) avec le matériel trouvé sur le PC.
+- « Lancer le nettoyage » : plus besoin d'ouvrir PowerShell. La fenêtre de l'analyse reçoit les choix et lance le nettoyage, toujours après `OUI`. Le script autonome reste disponible.
+- Résumé avant de lancer, avec une case à cocher si des fichiers personnels vont être supprimés.
+- Conseils pour les programmes au démarrage (antivirus, pilotes, synchronisation, lanceurs).
+- Plus prudent : aucune application préinstallée ni Windows.old n'est choisie d'avance.
+- Le total à libérer ne compte plus deux fois un fichier et le dossier qui le contient.
+- Sécurité : sur un PC à plusieurs comptes, un utilisateur pouvait rediriger son dossier temporaire ou un cache vers un autre dossier pour le faire vider par le nettoyage. L'emplacement réel de chaque fichier est maintenant vérifié avant sa suppression.
+- Sécurité : les sauvegardes et `Restaurer.ps1` sont dans un dossier que seuls les administrateurs peuvent modifier.
+
 ## 1.0.1 (2026-12-20)
 
 - Recherche de doublons beaucoup plus rapide : seuls des échantillons des fichiers de même taille sont lus pendant l'analyse. La comparaison complète avec l'original se fait dans le script généré, juste avant chaque suppression ; à la moindre différence, la copie est gardée.

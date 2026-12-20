@@ -385,7 +385,7 @@ Add-Clean 'clean' 'Fichiers temporaires de Windows' @("$WinDir\Temp") 'clear' $t
 Add-Clean 'clean' 'Ancien cache Windows Update mis de côté' @("$WinDir\SoftwareDistribution.old") 'deldir' $true
 Add-Clean 'clean' 'Mises à jour Windows téléchargées' @("$WinDir\SoftwareDistribution\Download") 'clear' $true
 Add-Clean 'clean' 'Cache Optimisation de la distribution' @("$WinDir\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache") 'clear' $true
-Add-Clean 'clean' 'Ancienne installation de Windows (Windows.old)' @("$Sys\Windows.old") 'deldir' $true 'Empêche de revenir à la version précédente de Windows.'
+Add-Clean 'clean' 'Ancienne installation de Windows (Windows.old)' @("$Sys\Windows.old") 'deldir' $false 'Empêche de revenir à la version précédente de Windows. À supprimer si tout fonctionne bien depuis la mise à niveau.'
 Add-Clean 'clean' 'Fichiers d''installation de mises à niveau Windows' @("$Sys\`$WINDOWS.~BT", "$Sys\`$Windows.~WS", "$Sys\`$GetCurrent", "$Sys\`$SysReset", "$Sys\ESD") 'deldir' $true
 Add-Clean 'clean' 'Rapports d''erreurs Windows' (@("$env:ProgramData\Microsoft\Windows\WER\ReportArchive", "$env:ProgramData\Microsoft\Windows\WER\ReportQueue", "$env:ProgramData\Microsoft\Windows\WER\Temp") + (Glob "$U\Local\Microsoft\Windows\WER")) 'clear' $true
 Add-Clean 'clean' 'Vidages mémoire et rapports de plantage' (@("$WinDir\Minidump", "$WinDir\LiveKernelReports") + (Glob "$U\Local\CrashDumps")) 'clear' $true
@@ -760,7 +760,7 @@ foreach ($t in (Get-ScheduledTask)) {
     $allowed = @('disable', 'delete'); if ($t.State -eq 'Disabled') { $allowed = @('delete') }
     $def = 'skip'; if ($isTel) { $def = 'disable' }
     $lbl = $t.TaskName; if ($t.State -eq 'Disabled') { $lbl += '  (déjà désactivée)' }
-    $cat = 'task'; if ($isTel) { $cat = 'task-tel' }
+    $cat = 'task'; if ($isTel) { $cat = 'task-tel'; $lbl = "Collecte de données de Microsoft ($($t.TaskName))" }
     Add-Item -Cat $cat -Kind 'task' -Label $lbl -Name $t.TaskName -Hive $t.TaskPath -Allowed $allowed -Def $def -Rec $isTel `
         -Info ("$full · " + (Short $act 160))
 }
@@ -798,7 +798,8 @@ $appxNames = @{
     'Microsoft.Xbox.TCUI' = 'Xbox TCUI'; 'Microsoft.XboxIdentityProvider' = 'Xbox Identity'; 'Microsoft.XboxSpeechToTextOverlay' = 'Xbox Speech';
     'Microsoft.Copilot' = 'Copilot'; 'Microsoft.Windows.DevHome' = 'Dev Home'; 'MSTeams' = 'Microsoft Teams'; 'Microsoft.MicrosoftJournal' = 'Journal'
 }
-$appxRec = '^(Microsoft\.(BingNews|BingWeather|BingSearch|GetHelp|Getstarted|MicrosoftSolitaireCollection|People|WindowsFeedbackHub|MicrosoftOfficeHub|PowerAutomateDesktop|MixedReality\.Portal|SkypeApp|Microsoft3DViewer|WindowsMaps|549981C3F5F10|ZuneVideo|Windows\.DevHome)|Clipchamp\.Clipchamp|MicrosoftCorporationII\.MicrosoftFamily)$|king\.com|Disney|Spotify|TikTok|Facebook|Instagram|AmazonVideo|PrimeVideo|Netflix|CandyCrush|LinkedIn|Twitter|Duolingo|McAfee|Norton|ExpressVPN|Booking'
+$appxRec = '^(Microsoft\.(BingNews|BingWeather|BingSearch|GetHelp|Getstarted|MicrosoftSolitaireCollection|People|WindowsFeedbackHub|MicrosoftOfficeHub|PowerAutomateDesktop|MixedReality\.Portal|SkypeApp|Microsoft3DViewer|WindowsMaps|549981C3F5F10|ZuneVideo|Windows\.DevHome)|Clipchamp\.Clipchamp|MicrosoftCorporationII\.MicrosoftFamily)$'
+$appxThird = 'king\.com|Disney|Spotify|TikTok|Facebook|Instagram|AmazonVideo|PrimeVideo|Netflix|CandyCrush|LinkedIn|Twitter|Duolingo|McAfee|Norton|ExpressVPN|Booking'
 $appxProtect = '^(Microsoft\.(WindowsStore|DesktopAppInstaller|SecHealthUI|StorePurchaseApp|WindowsTerminal|Windows\.Photos|WindowsCalculator|WindowsNotepad|Paint|ScreenSketch|HEIFImageExtension|HEVCVideoExtension|VP9VideoExtensions|WebMediaExtensions|WebpImageExtension|RawImageExtension|AV1VideoExtension|MPEG2VideoExtension|ApplicationCompatibilityEnhancements|WidgetsPlatformRuntime|StartExperiencesApp|Winget\.Source|WindowsAppRuntime.*|VCLibs.*|UI\.Xaml.*|NET\..*|Services\.Store\.Engagement|LanguageExperiencePack.*)|MicrosoftWindows\..*|Windows\..*|NcsiUwpApp|.*\.Client\..*)$'
 $seenAppx = @{}
 foreach ($a in (Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and $_.SignatureKind -ne 'System' })) {
@@ -806,8 +807,9 @@ foreach ($a in (Get-AppxPackage -AllUsers | Where-Object { -not $_.IsFramework -
     if ($a.Name -match $appxProtect) { continue }
     $lbl = $a.Name; if ($appxNames.ContainsKey($a.Name)) { $lbl = "$($appxNames[$a.Name])  ($($a.Name))" }
     $rec = [bool]($a.Name -match $appxRec)
-    $def = 'skip'; if ($rec) { $def = 'uninstall' }
-    Add-Item -Cat 'appx' -Kind 'appx' -Label $lbl -Name $a.Name -Allowed @('uninstall') -Def $def -Rec $rec -Info "$($a.Publisher -replace '^CN=([^,]+).*','$1') · version $($a.Version)"
+    $note = ''; if ($a.Name -match $appxThird) { $note = 'Souvent préinstallée par le fabricant : à retirer si tu ne t''en sers pas.' }
+    # Jamais cochée d'avance : seul l'utilisateur sait s'il s'en sert
+    Add-Item -Cat 'appx' -Kind 'appx' -Label $lbl -Name $a.Name -Allowed @('uninstall') -Rec $rec -Note $note -Info "$($a.Publisher -replace '^CN=([^,]+).*','$1') · version $($a.Version)"
 }
 
 # =============================================================================
@@ -836,10 +838,17 @@ foreach ($o in $sysOpts) {
 Write-Progress -Activity 'Debarras : analyse' -Completed
 $disks = @($allDisks | ForEach-Object { [pscustomobject]@{ name = $_.DeviceID; label = [string]$_.VolumeName; free = [long]$_.FreeSpace; total = [long]$_.Size; type = [int]$_.DriveType; virtual = [bool]($virtualDisks -contains $_.DeviceID) } })
 $os = Get-CimInstance Win32_OperatingSystem
+# Matériel présent, pour aider à décider quels services garder
+$pnp = @(Get-CimInstance Win32_PnPEntity -Filter "PNPClass='Bluetooth' OR PNPClass='Biometric'" | Where-Object { $_.Present -ne $false } | ForEach-Object { $_.PNPClass })
+$hints = [pscustomobject]@{
+    printers  = @(Get-CimInstance Win32_Printer | Where-Object { $_.Name -notmatch 'PDF|XPS|OneNote|Fax' } | ForEach-Object { [string]$_.Name })
+    bluetooth = [bool]($pnp -contains 'Bluetooth'); biometric = [bool]($pnp -contains 'Biometric')
+    battery   = [bool](Get-CimInstance Win32_Battery) }
+$token = [guid]::NewGuid().ToString('N')     # relie les choix enregistrés par la page à cette analyse
 $data = [pscustomobject]@{
     meta = [pscustomobject]@{
         version = $DebarrasVersion; computer = $env:COMPUTERNAME; user = $userName; sid = $Sid; profile = $Prof; sysDrive = $Sys
-        os = "$($os.Caption) $($os.Version)"; date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); files = [DbxScan]::Files; disks = $disks }
+        os = "$($os.Caption) $($os.Version)"; date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); files = [DbxScan]::Files; disks = $disks; hints = $hints; token = $token }
     items = $items
 }
 $json = $data | ConvertTo-Json -Depth 6 -Compress
@@ -854,5 +863,81 @@ Write-Host ("  Analyse terminée : {0:N0} fichiers parcourus, {1} éléments pro
 Write-Host "  Rapport : $htmlFile"
 Start-Process $htmlFile
 Write-Host ''
-Write-Host '  La page s''ouvre dans ton navigateur : choisis une action pour chaque élément, puis « Générer le script ».'
-Read-Host '  Appuie sur Entrée pour fermer cette fenêtre'
+# --- Lancement direct --------------------------------------------------------
+# La page enregistre seulement des numéros d'éléments et des actions (Debarras-choix.json). Les chemins, services et
+# commandes viennent de l'analyse en mémoire : un fichier modifié ne peut rien faire exécuter d'autre.
+function Read-Choice([string]$File) {
+    try { $c = [IO.File]::ReadAllText($File, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch { return $null }
+    if (-not $c -or $c.token -cne $token) { return $null }
+    $map = @{}; foreach ($i in $items) { $map[[int]$i.id] = $i }
+    $done = @{}; $list = New-Object System.Collections.Generic.List[object]
+    foreach ($x in $c.items) {
+        $id = [int]$x.id; $i = $map[$id]; $do = [string]$x.choice; $dest = ''
+        if (-not $i -or $done.ContainsKey($id) -or $i.allowed -cnotcontains $do) { continue }
+        if ($do -eq 'move') { $dest = [string]$x.dest; if ($dest -notmatch '^([A-Za-z]:\\|\\\\[^\\]+\\[^\\]+)') { continue } }
+        $done[$id] = 1
+        $list.Add([pscustomobject]@{ id = $id; cat = $i.cat; kind = $i.kind; label = $i.label; paths = @($i.paths); size = $i.size; reg = $i.reg; name = $i.name
+            hive = $i.hive; extra = $i.extra; extra2 = $i.extra2; choice = $do; dest = $dest })
+    }
+    if ($list.Count -eq 0) { return $null }
+    $sel = [pscustomobject]@{ version = $DebarrasVersion; sysDrive = $Sys; sid = $Sid; profile = $Prof; restorePoint = ($c.restorePoint -ne $false); items = $list.ToArray() }
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($sel | ConvertTo-Json -Depth 6 -Compress)))
+    $eng = [regex]::Match($tpl, '(?s)<script type="text/plain" id="engine">(.*?)</script>').Groups[1].Value
+    return ($eng.Replace('__SELECTION_B64__', $b64) -replace "`r?`n", "`r`n")
+}
+# Dossier que seuls les administrateurs peuvent modifier. Refusé s'il a été préparé par un autre compte ou si c'est un lien.
+function New-SafeDir([string]$Path, [string]$Owner = 'S-1-5-32-544') {
+    $o = New-Object Security.Principal.SecurityIdentifier $Owner
+    $acl = New-Object Security.AccessControl.DirectorySecurity
+    $acl.SetOwner($o)
+    $acl.SetAccessRuleProtection($true, $false)
+    foreach ($r in @(@($Owner, 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+        $acl.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule((New-Object Security.Principal.SecurityIdentifier $r[0]), $r[1], 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+    }
+    if (-not (Test-Path -LiteralPath $Path)) { [void][IO.Directory]::CreateDirectory($Path, $acl) }
+    $d = New-Object IO.DirectoryInfo $Path
+    $who = $d.GetAccessControl('Owner').GetOwner([Security.Principal.SecurityIdentifier]).Value
+    if (($d.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $who -notin $Owner, 'S-1-5-18') { throw "Dossier non fiable : $Path" }
+    $d.SetAccessControl($acl)
+}
+function Start-Engine([string]$Code, [string]$Owner = 'S-1-5-32-544') {
+    $dir = Join-Path $env:ProgramData ('Debarras-' + [guid]::NewGuid().ToString('N'))
+    New-SafeDir $dir $Owner
+    $f = Join-Path $dir 'Debarras-Appliquer.ps1'
+    [IO.File]::WriteAllText($f, $Code, (New-Object Text.UTF8Encoding $true))
+    $lock = [IO.File]::Open($f, 'Open', 'Read', 'Read')     # personne ne peut modifier le fichier pendant qu'il s'exécute
+    try {
+        if ((New-Object IO.StreamReader($lock, [Text.Encoding]::UTF8)).ReadToEnd() -cne $Code) { throw 'Le script a été modifié par un autre programme.' }
+        return (Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$f`"" -Wait -PassThru).ExitCode
+    } finally { $lock.Close(); Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue; try { [IO.Directory]::Delete($dir) } catch {} }
+}
+
+$watch = @(@($downloadsPath, (Join-Path $Prof 'Downloads'), (Join-Path $env:USERPROFILE 'Downloads')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)
+Write-Host ''
+Write-Host '  La page s''ouvre dans ton navigateur. Fais tes choix, puis clique sur « Lancer le nettoyage ».' -ForegroundColor Cyan
+Write-Host '  GARDE CETTE FENÊTRE OUVERTE : c''est elle qui fera le ménage. (Entrée = fermer sans rien faire)'
+$tried = @{}
+try { while ([Console]::KeyAvailable) { [void][Console]::ReadKey($true) } } catch {}
+while ($true) {
+    $quit = $false
+    try { while ([Console]::KeyAvailable) { if ([Console]::ReadKey($true).Key -eq 'Enter') { $quit = $true } } } catch {}
+    if ($quit) { break }
+    $code = $null
+    foreach ($w in $watch) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $w -Filter 'Debarras-choix*.json' -File -ErrorAction SilentlyContinue | Where-Object { $_.Length -lt 5MB })) {
+            $k = "$($f.FullName)|$($f.LastWriteTimeUtc.Ticks)|$($f.Length)"
+            if ($code -or $tried.ContainsKey($k)) { continue }
+            $code = Read-Choice $f.FullName
+            # Téléchargement encore en cours : on réessaie tant que le fichier est récent
+            if ($code -or $f.LastWriteTime -lt (Get-Date).AddSeconds(-30)) { $tried[$k] = 1 }
+        }
+    }
+    if ($code) {
+        Write-Host '  Choix reçus. Une nouvelle fenêtre affiche le résumé et demande une dernière confirmation.' -ForegroundColor Green
+        $exit = -1
+        try { $exit = Start-Engine $code } catch { Write-Host "  Lancement impossible : $($_.Exception.Message)" -ForegroundColor Red }
+        if ($exit -eq 0) { Write-Host '  Nettoyage terminé.' -ForegroundColor Green; Read-Host '  Appuie sur Entrée pour fermer cette fenêtre'; break }
+        Write-Host '  Nettoyage annulé ou interrompu. Tu peux changer tes choix dans la page et recommencer, ou appuyer sur Entrée pour fermer.' -ForegroundColor Yellow
+    }
+    Start-Sleep -Milliseconds 800
+}
